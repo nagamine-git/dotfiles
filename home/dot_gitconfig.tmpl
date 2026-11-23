@@ -5,8 +5,15 @@
 	signingkey = {{ .chezmoi.homeDir }}/.ssh/zeed_signing_ed25519.pub
 {{- end }}
 
+{{- if eq .chezmoi.os "darwin" }}
 [url "git@github.com:"]
     insteadOf = https://github.com/
+{{- else }}
+# am5-itx: GitHub は gh のログイン (https) で通す。1Password がロックされてもエージェントの push が止まらないように (2026-11-24 本人の決定)。
+[url "https://github.com/"]
+    insteadOf = git@github.com:
+    insteadOf = ssh://git@github.com/
+{{- end }}
 
 [credential "https://github.com"]
        helper =
