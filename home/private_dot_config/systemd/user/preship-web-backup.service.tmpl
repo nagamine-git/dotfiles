@@ -1,0 +1,14 @@
+{{ if eq .chezmoi.hostname "am5-itx" -}}
+# Preship (Hono、日本) の毎日のバックアップ。手元に 7 世代。本体は preship-web の deploy/backup.sh (固定の checkout)。
+# 失敗したら Slack (要対応) に知らせる。中身や鍵は出さない。
+[Unit]
+Description=Preship (Hono、日本) の毎日のバックアップ
+
+[Service]
+Type=oneshot
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/bin/bash -c '%h/.local/share/preship-web/app/deploy/backup.sh || { %h/.local/bin/op-agent run --env-file %h/.config/agents/slack.env -- %h/.local/bin/slack-notify --kind blocker --text "Preship (Hono) のバックアップが失敗しました。journalctl --user -u preship-web-backup を見てください。" >/dev/null || true; exit 1; }'
+TimeoutStartSec=30min
+Nice=15
+IOSchedulingClass=idle
+{{ end -}}
