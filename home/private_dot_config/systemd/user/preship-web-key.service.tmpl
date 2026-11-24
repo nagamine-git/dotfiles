@@ -1,0 +1,12 @@
+{{ if eq .chezmoi.hostname "am5-itx" -}}
+# Preship (Hono): put the connector encryption key into the web container's memory if it is missing
+# (after a reboot, a container restart or a release). The key is never printed or written to disk.
+[Unit]
+Description=Preship (Hono) の暗号化用の鍵をコンテナのメモリに渡す
+
+[Service]
+Type=oneshot
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=%h/.local/share/preship-web/app/deploy/data-key.sh
+TimeoutStartSec=2min
+{{ end -}}
