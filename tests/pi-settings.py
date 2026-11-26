@@ -126,7 +126,7 @@ class PiSettings(unittest.TestCase):
         router = self.router()
         self.assertEqual(router, {"enabled": True, "provider": "jev", "id": "auto", "thinking": "high",
                                   "weights": {"intelligence": 6, "cost": 2, "speed": 1},
-                                  "scarce": {"claude-fable-5-2": {"cost_factor": 2, "max_effort": "high"}}})  # the owner's formula (2026-11-15)
+                                  "scarce": {"claude-fable-5-2": {"max_effort": "high"}}})
         out = json.loads(self.render(json.dumps(PI_SETTINGS)))
         self.assertEqual((out["defaultProvider"], out["defaultModel"]), ("jev", "auto"))
         self.assertEqual(out["enabledModels"][0], "jev/auto:high")

@@ -10,7 +10,7 @@
  *    the last answer:
  *      level   a score on five ordered levels: light (lookups, status), standard (ordinary work), hard (the
  *              approach is not obvious), deep (system-wide design, analysis) and critical (the highest
- *              stakes, going in circles). The score is the expected level, and CUTS make it one level.
+ *              stakes, going in circles). The score is continuous; the nearest level labels logs and outcomes.
  *      go      is the message only a go-ahead ("OK", "進めて", "反映して")? Then the work goes on where it
  *              is, at the level it had (critical goes one rung down: the decision is made). After a light
  *              exchange it is routed like any message.
@@ -19,14 +19,13 @@
  * 2. The data. `model-radar` (systemd timer) writes ~/.pi/agent/model-scores.json: for each model and
  *    effort Artificial Analysis's Intelligence Index, cost per task and seconds per answer, the cost and
  *    seconds corrected by a benchmark run in Pi where one was needed, and the owner's factor per level.
- *    Each level needs a score (the floor), from the tiers in .chezmoidata/pi.yaml:
+ *    The floor interpolates between scores at the five level centers, from .chezmoidata/pi.yaml:
  *      light     the score of the light tier at its configured effort
  *      standard  the score of the default tier at its configured effort (the owner's base)
  *      hard      STEP more
  *      deep      more than the default model reaches at any effort
- *      critical  the best score of the peak model
- *    `scarce` in the tier file spares a model with a capped quota (Fable): its cost counts double and no
- *    effort above high is chosen, so critical is Fable high unless the owner writes "fable max".
+ *      critical  the best automatic score of the peak model
+ *    `scarce` caps automatic effort (Fable: high). Only an effort explicitly named can exceed it.
  * 3. The choice. Among all models and efforts whose score reaches the floor, the highest
  *      (score x owner's factor)^6 / (cost^2 x seconds)          (weights from the tier file)
  *    A change of effort keeps the prompt cache; a change of model writes the whole conversation again
@@ -58,7 +57,7 @@
  * Tool follow-ups and retries stay on the model that handled the turn (cache, thinking signatures). Only a
  * used-up subscription moves them: never an arbitrary failure, auth or safety stop, or cancellation.
  * Requests outside the loop (compaction) use default. The virtual thinking level is a bias: low stops at
- * hard, max lowers every cut by MAX_SHIFT. Decisions and outcomes go to ~/.pi/agent/jev-router.log.jsonl.
+ * hard, max adds MAX_SHIFT to the score. Decisions and outcomes go to ~/.pi/agent/jev-router.log.jsonl.
  * The TypeSafe key is read with op-agent only for a classifier call and never enters process.env.
  */
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
@@ -83,8 +82,6 @@ const CLASSIFIER_TIMEOUT_MS = 6_000;
 const ROUTE_ONLY = process.env.PI_JEV_ROUTE_ONLY;
 const USER_MAX = 6_000;
 const CONTEXT_MAX = 1_500;
-// Where the classifier's score (0 = light … 4 = critical) passes from one level to the next.
-const CUTS = [0.5, 1.5, 2.5, 3.5];
 const MAX_SHIFT = 0.25;
 const GO_MIN = 0.5;
 const ASKED_MIN = 0.6;
@@ -103,15 +100,12 @@ const LEVELS = ["light", "standard", "hard", "deep", "critical"] as const;
 type Tier = "default" | "strong" | "peak" | "light";
 type Level = (typeof LEVELS)[number];
 type TierSpec = { provider: string; id: string; thinking: string };
-/** A model the owner wants spared (a capped weekly quota): its cost counts `cost_factor` times, and no effort
- * above `max_effort` is chosen unless the owner writes it after the model's name. */
-type Scarce = Record<string, { cost_factor?: number; max_effort?: string }>;
-type Data = Record<Tier, TierSpec> & { weights?: Partial<typeof WEIGHTS>; scarce?: Scarce };
+type Data = Record<Tier, TierSpec> & { weights?: Partial<typeof WEIGHTS>; scarce?: Record<string, { max_effort?: string }> };
 /** A model at an effort, with what is known about it. `write`: USD per 1M tokens written to the cache. */
 type Arm = { key: string; provider: string; id: string; effort: string; score: number; cost: number; seconds: number;
   write: number; owner?: Record<string, { f?: number; n?: number }> };
 /** `ab`: the arm ("provider/id:effort") this session was given for a level. `detour`: a provider is left out. */
-type State = { model: string; effort: string; level?: Level; ab?: Record<string, string>; detour?: true };
+type State = { model: string; effort: string; level?: Level; depth?: number; ab?: Record<string, string>; detour?: true };
 const TIER_NAMES: Tier[] = ["default", "strong", "peak", "light"];
 /** The tier a level belongs to, where there is no score data. */
 const HOME: Record<Level, Tier> = { light: "light", standard: "default", hard: "default", deep: "peak", critical: "peak" };
@@ -305,7 +299,7 @@ async function rate(ctx: any, userText: string, assistantText: string, withName:
       questions,
     }, { signal: controller.signal, apiKey }), ended]);
     const a = result?.answers;
-    if (result?.stopReason !== "stop" || a?.level?.type !== "score" || typeof a.level.score !== "number"
+    if (result?.stopReason !== "stop" || a?.level?.type !== "score" || !finite(a.level.score)
       || a?.go?.type !== "bool" || typeof a.go.probability !== "number") return { why: "classifier unavailable" };
     const asked = a.asked?.type === "bool" && typeof a.asked.probability === "number" ? a.asked.probability : 1;
     const p = (k: string) => (a[k]?.type === "bool" && typeof a[k].probability === "number" ? a[k].probability : undefined);
@@ -321,8 +315,9 @@ async function rate(ctx: any, userText: string, assistantText: string, withName:
 }
 
 const rank = (level: Level) => LEVELS.indexOf(level);
-const atLeast = (level: Level, floor: Level): Level => (rank(level) < rank(floor) ? floor : level);
-const atMost = (level: Level, ceiling: Level): Level => (rank(level) > rank(ceiling) ? ceiling : level);
+const depthOf = (score: number, selector: string) => Math.max(0, Math.min(selector === "low" ? 2 : 4,
+  score + (selector === "max" ? MAX_SHIFT : 0)));
+const previousDepth = (s?: State) => s?.depth ?? (s?.level ? rank(s.level) : undefined);
 
 /** The model the owner names in the message, and the effort written right after the name. */
 export function named(message: string): { tier: Tier; effort?: string } | undefined {
@@ -333,35 +328,38 @@ export function named(message: string): { tier: Tier; effort?: string } | undefi
   return undefined;
 }
 
-/** The level for the classifier's score. The selector low stops at hard; max leans up. */
-export function levelOf(score: number, selector: string): Level {
-  const s = score + (selector === "max" ? MAX_SHIFT : 0);
-  const level = LEVELS[CUTS.filter((cut) => s >= cut).length];
-  return selector === "low" ? atMost(level, "hard") : level;
-}
+/** The nearest label is for A/B assignments, learning and missing data, not the floor. */
+export const levelOf = (score: number, selector = "high"): Level => LEVELS[Math.round(depthOf(score, selector))];
+const capEffort = (data: Data, id: string, effort: string) => {
+  const cap = data.scarce?.[id]?.max_effort;
+  return cap && EFFORTS.includes(cap) && EFFORTS.indexOf(effort) > EFFORTS.indexOf(cap) ? cap : effort;
+};
+const capArm = (data: Data, a: Arm) => capEffort(data, a.id, a.effort) === a.effort;
 
-type Floor = { score: number; above?: boolean };
-/** The score a level needs; `above` where it has to be passed, not only reached. */
-function need(data: Data, arms: Arm[], level: Level): Floor | undefined {
+/** Benchmarks set the floor even if quota, auth or context temporarily hides an arm. */
+function anchors(data: Data, arms: Arm[]) {
   const at = (t: Tier) => arms.find((a) => a.key === key(data[t]) && a.effort === data[t].thinking)?.score;
-  const best = (t: Tier) => {
-    const scores = arms.filter((a) => a.key === key(data[t])).map((a) => a.score);
-    return scores.length ? Math.max(...scores) : undefined;
-  };
-  const of = (score: number | undefined, above?: boolean) => (score === undefined ? undefined : { score, above });
-  if (level === "light") return of(at("light"));
-  if (level === "standard") return of(at("default"));
-  if (level === "hard") return of(at("default") === undefined ? undefined : at("default")! + STEP);
-  if (level === "deep") return of(best("default"), true);
-  return of(best("peak"));
+  const best = (t: Tier) => Math.max(...arms.filter((a) => a.key === key(data[t]) && (t !== "peak" || capArm(data, a))).map((a) => a.score));
+  const std = at("default") ?? NaN;
+  const top = best("default"), peak = best("peak");
+  // Keep anchors ordered as benchmarks change. At deep, equality with the default's best is not enough.
+  return [Math.min(at("light") ?? NaN, finite(std) ? std : Infinity), std, Math.min(std + STEP, top), top + 1e-9,
+    finite(top) ? Math.max(peak, top + 1e-9) : peak];
 }
-const reaches = (a: Arm, f: Floor) => (f.above ? a.score > f.score : a.score >= f.score);
+const lerp = (a: number, b: number, x: number) => a + (b - a) * x;
+export function need(points: readonly number[], depth: number): number | undefined {
+  const lo = Math.floor(depth), hi = Math.ceil(depth);
+  const a = points[lo], b = points[hi];
+  return finite(a) && finite(b) ? lerp(a, b, depth - lo) : undefined;
+}
 
 /** The total score: (score x owner's factor)^6 / (cost^2 x seconds). `extra`: USD added to the cost. */
-export function total(data: Data, a: Arm, level: Level, extra = 0): number {
+function total(data: Data, a: Arm, depth: number, extra = 0): number {
   const w = { ...WEIGHTS, ...data.weights };
-  const f = a.owner?.[level]?.f;
-  return (a.score * (finite(f) && f > 0 ? f : 1)) ** w.intelligence / ((a.cost + extra) ** w.cost * a.seconds ** w.speed);
+  const factor = (i: number) => { const f = a.owner?.[LEVELS[i]]?.f; return finite(f) && f > 0 ? f : 1; };
+  // Outcomes are still learned by level. Interpolate their factors so a label change cannot jump the ranking.
+  const lo = Math.floor(depth), f = lerp(factor(lo), factor(Math.ceil(depth)), depth - lo);
+  return (a.score * f) ** w.intelligence / ((a.cost + extra) ** w.cost * a.seconds ** w.speed);
 }
 
 /** `model`: a window that holds one model only (Anthropic's 7d_oi on Fable's responses); else the whole provider. */
@@ -507,7 +505,7 @@ class Quota {
 }
 
 /** `room`: the share of a context window the conversation may fill (computed once per decision). */
-type Env = { ctx: any; arms: Arm[]; tokens: number; out: Set<string>; why: string[]; room?: number };
+type Env = { ctx: any; arms: Arm[]; floors: number[]; tokens: number; out: Set<string>; spent: Record<string, string>; why: string[]; room?: number };
 type Choice = { key: string; effort: string; ab?: [string, string]; assigned?: string };
 
 export default function (pi: ExtensionAPI) {
@@ -559,21 +557,16 @@ export default function (pi: ExtensionAPI) {
     const tokens = ctx.getContextUsage?.()?.tokens;
     const spent = quota.modelsOut();
     for (const [model, window] of Object.entries(spent)) why.push(`${model} ${window}`);
-    const arms = loadArms().flatMap((a) => {
-      if (spent[a.id]) return [];
-      const s = data.scarce?.[a.id];
-      if (s && EFFORTS.includes(s.max_effort ?? "") && EFFORTS.indexOf(a.effort) > EFFORTS.indexOf(s.max_effort!)) return [];
-      const scarce = s && finite(s.cost_factor) && s.cost_factor > 0 ? s.cost_factor : 1;
-      return [{ ...a, cost: a.cost * scarce * quota.pace(a.provider, a.id) }];
-    });
-    return { ctx, arms, tokens: finite(tokens) ? tokens : 0, out, why };
+    const raw = loadArms();
+    const arms = raw.filter((a) => capArm(data, a)).map((a) => ({ ...a, cost: a.cost * quota.pace(a.provider, a.id) }));
+    return { ctx, arms, floors: anchors(data, raw), tokens: finite(tokens) ? tokens : 0, out, spent, why };
   };
 
   /** Never a paid API key in place of a subscription: other providers than the default's only with one. */
   const allowed = (e: Env, a: { key: string; provider: string }) => {
     if (e.out.has(a.provider)) return false;
     const m = find(e.ctx, a.key);
-    return Boolean(m && (subscription(e.ctx, m) || (!e.out.size && a.provider === data.default.provider)));
+    return Boolean(m && !Object.hasOwn(e.spent, m.id) && (subscription(e.ctx, m) || (!e.out.size && a.provider === data.default.provider)));
   };
   const fits = (e: Env, k: string, share: number) => {
     const m = find(e.ctx, k);
@@ -593,30 +586,28 @@ export default function (pi: ExtensionAPI) {
     let home = HOME[level];
     if (home === "light" && current && current !== key(data.light)) home = "default"; // something is cached elsewhere
     for (const t of [home, "default", "strong"] as Tier[]) {
-      if (eligible(e, { key: key(data[t]), provider: data[t].provider })) return { key: key(data[t]), effort: data[t].thinking };
+      const m = data[t];
+      if (eligible(e, { key: key(m), provider: m.provider })) return { key: key(m), effort: capEffort(data, m.id, m.thinking) };
     }
     throw new Error(e.out.size ? "jev/auto: the subscription is used up and no other subscription model is available (no API fallback)"
       : `jev/auto: ${key(data.default)} has no credentials`);
   };
 
-  /** The best effort of one model for a level: the best total among those that reach it, else its best score. */
-  const onModel = (e: Env, k: string, level: Level): Arm | undefined => {
-    const own = e.arms.filter((a) => a.key === k);
-    const floor = need(data, e.arms, level);
-    const ok = floor ? own.filter((a) => reaches(a, floor)) : [];
-    const top = (list: Arm[], f: (a: Arm) => number) => list.reduce<Arm | undefined>((b, a) => (!b || f(a) > f(b) ? a : b), undefined);
-    return ok.length ? top(ok, (a) => total(data, a, level)) : top(own, (a) => a.score);
-  };
+  const bestScore = (pool: Arm[], t: (a: Arm) => number) => pool.reduce<Arm | undefined>((b, a) =>
+    (!b || a.score > b.score || (a.score === b.score && t(a) > t(b))) ? a : b, undefined);
+  const rankArms = (pool: Arm[], floor: number, t: (a: Arm) => number) => pool.filter((a) => a.score >= floor).sort((a, b) => t(b) - t(a));
 
-  /** The model and effort for a level. `current`: the model in use. `assigned`: this session's A/B arm for the level. */
-  const choose = (e: Env, level: Level, current?: string, assigned?: string): Choice => {
+  /** Choose at a continuous depth; A/B assignments belong to the nearest label. */
+  const choose = (e: Env, depth: number, current?: string, old?: State, rising = false): Choice => {
     const pool = e.arms.filter((a) => eligible(e, a));
-    const floor = need(data, e.arms, level);
-    if (!pool.length || !floor) return byTier(e, level, current);
-    const t = (a: Arm, extra = 0) => total(data, a, level, extra);
-    const ok = pool.filter((a) => reaches(a, floor)).sort((a, b) => t(b) - t(a));
+    const level = levelOf(depth), floor = need(e.floors, depth);
+    if (!pool.length || floor === undefined) return byTier(e, level, current);
+    const t = (a: Arm, extra = 0) => total(data, a, depth, extra);
+    // On a harder user request, do not trade down in benchmark quality while the current arm is still available.
+    const previous = rising && old ? pool.find((a) => a.key === old.model && a.effort === old.effort) : undefined;
+    const ok = rankArms(pool, Math.max(floor, previous?.score ?? floor), t), assigned = old?.ab?.[level];
     if (!ok.length) { // nothing reaches the level: the best score there is
-      const best = pool.reduce((b, a) => (a.score > b.score || (a.score === b.score && t(a) > t(b)) ? a : b));
+      const best = bestScore(pool, t)!;
       return { key: best.key, effort: best.effort };
     }
     let pick = ok[0];
@@ -636,18 +627,19 @@ export default function (pi: ExtensionAPI) {
   };
 
   const canon = (s: State | undefined) => (s ? JSON.stringify([s.model, s.effort, s.level ?? null,
-    Object.entries(s.ab ?? {}).sort(), s.detour ?? null]) : "");
+    s.depth ?? null, Object.entries(s.ab ?? {}).sort(), s.detour ?? null]) : "");
   const short = (k: string) => k.slice(k.indexOf("/") + 1).replace(/^claude-/, "");
 
-  function finish(request: any, ctx: any, e: Env, c: Choice, level: Level | undefined, source: string,
+  function finish(request: any, ctx: any, e: Env, c: Choice, depth: number | undefined, source: string,
     extra: Record<string, unknown> = {}) {
     const m = find(ctx, c.key);
     if (!m) throw new Error(`jev/auto: ${c.key} is not available`);
-    const old = norm(request.state);
+    const old = norm(request.state), level = depth === undefined ? undefined : levelOf(depth);
     const ab = c.assigned && level ? { ...old?.ab, [level]: c.assigned } : old?.ab;
-    const state: State = { model: c.key, effort: c.effort, ...(level ? { level } : {}),
+    const state: State = { model: c.key, effort: c.effort, ...(level ? { level, ...(depth !== rank(level) ? { depth } : {}) } : {}),
       ...(ab && Object.keys(ab).length ? { ab } : {}), ...(e.out.size ? { detour: true as const } : {}) };
     log({ model: c.key, effort: c.effort, level: level ?? null, from: old?.model ?? null, source, ...extra,
+      floor: depth === undefined ? undefined : need(e.floors, depth),
       selector: request.thinkingLevel, reason: request.reason, ...(e.tokens ? { tokens: e.tokens } : {}),
       ...(c.ab ? { ab: c.ab } : {}), ...(e.why.length ? { quota: e.why } : {}),
       ...((pace) => (pace > 1 ? { pace: Math.round(pace * 100) / 100 } : {}))(quota.pace(m.provider, m.id)),
@@ -684,7 +676,7 @@ export default function (pi: ExtensionAPI) {
       const e = env(ctx, old);
       if (request.reason === "direct") {
         if (!e.out.has(data.default.provider)) return { model: fallback, thinkingLevel: data.default.thinking };
-        return finish(request, ctx, e, choose(e, "standard"), "standard", "direct");
+        return finish(request, ctx, e, choose(e, 1), 1, "direct");
       }
       const sticky = request.reason === "retry" ? request.failed ?? request.previous : request.previous;
       if (request.reason !== "user" && sticky) {
@@ -693,9 +685,9 @@ export default function (pi: ExtensionAPI) {
         if (cap) quota.limit(provider);
         const now = cap ? env(ctx, old) : e;
         // Only a used-up subscription moves a turn. Arbitrary failures (auth, safety, cancellation) never do.
-        if (!request.signal?.aborted && (request.reason !== "retry" || cap) && now.out.has(provider)) {
-          const level = old?.level ?? "standard";
-          return finish(request, ctx, now, choose(now, level, undefined, old?.ab?.[level]), level,
+        if (!request.signal?.aborted && (request.reason !== "retry" || cap) && (now.out.has(provider) || Object.hasOwn(now.spent, sticky.model.id))) {
+          const depth = previousDepth(old) ?? 1;
+          return finish(request, ctx, now, choose(now, depth, undefined, old), depth,
             cap ? "subscription limit" : "continuation");
         }
         return { model: sticky.model, thinkingLevel: sticky.thinkingLevel };
@@ -713,55 +705,45 @@ export default function (pi: ExtensionAPI) {
           ab: answered.ab?.[answered.level!] === armId({ key: answered.model, effort: answered.effort }) });
       }
 
-      /** A tier's model at the effort written after its name, else its best for the level. */
-      const tierChoice = (tier: Tier, lv: Level | undefined, effort?: string): Choice => {
-        const k = key(data[tier]);
-        if (!eligible(e, { key: k, provider: data[tier].provider })) return choose(e, lv ?? "standard", undefined, lv && old?.ab?.[lv]);
-        return { key: k, effort: effort ?? (lv && onModel(e, k, lv)?.effort) ?? data[tier].thinking };
-      };
       const usable = (k: string) => eligible(e, { key: k, provider: k.slice(0, k.indexOf("/")) });
-
-      let c: Choice;
-      let level: Level | undefined;
-      let source: string;
-      if ("why" in r) {
-        source = r.why;
-        if (name) {
-          level = name.tier === "peak" ? "critical" : name.tier === "default" ? "standard" : name.tier === "light" ? "light" : undefined;
-          c = tierChoice(name.tier, level, name.effort);
-          source = `named (${r.why})`;
-        } else if (current && usable(current)) {
-          level = old?.level;
-          const t = tierOf(current);
-          c = { key: current, effort: old?.model === current ? old.effort : t ? data[t].thinking : request.previous?.thinkingLevel ?? "medium" };
+      const own = (k: string) => e.arms.filter((a) => a.key === k);
+      const depthBefore = previousDepth(old);
+      const rated = "why" in r ? undefined : depthOf(r.score, selector);
+      let depth = rated, c: Choice, source: string;
+      if (name && ("why" in r || r.asked >= ASKED_MIN)) {
+        const m = data[name.tier], k = key(m), s = rated;
+        depth = name.tier === "peak" ? (s === undefined ? 4 : Math.max(s, 3)) : name.tier === "default" ? Math.min(s ?? 1, 2)
+          : name.tier === "light" ? 0 : s;
+        if (depth !== undefined && s !== undefined && selector === "low") depth = Math.min(depth, 2);
+        const t = (a: Arm) => total(data, a, depth ?? 1);
+        const floor = depth === undefined ? undefined : need(e.floors, depth), arms = own(k);
+        const effort = name.effort ?? (floor === undefined ? undefined : (rankArms(arms, floor, t)[0] ?? bestScore(arms, t))?.effort);
+        c = usable(k) ? { key: k, effort: effort ?? capEffort(data, m.id, m.thinking) } : choose(e, depth ?? 1, undefined, old);
+        source = "why" in r ? `named (${r.why})` : "named";
+      } else if ("why" in r) {
+        depth = depthBefore;
+        if (current && usable(current)) {
+          const t = tierOf(current), effort = old?.model === current ? old.effort : t ? data[t].thinking : request.previous?.thinkingLevel ?? "medium";
+          c = { key: current, effort: capEffort(data, current.split("/")[1], effort) };
         } else {
-          level = old?.level ?? "standard";
-          c = e.out.size ? choose(e, level) : { key: key(data.default), effort: data.default.thinking };
+          depth ??= 1;
+          c = e.why.length ? choose(e, depth) : { key: key(data.default), effort: data.default.thinking };
         }
-      } else if (name && r.asked >= ASKED_MIN) {
-        const rated = levelOf(r.score, selector);
-        level = name.tier === "peak" ? atLeast(rated, "deep") : name.tier === "default" ? atMost(rated, "hard")
-          : name.tier === "light" ? "light" : rated;
-        if (selector === "low") level = atMost(level, "hard");
-        c = tierChoice(name.tier, level, name.effort);
-        source = "named";
-      } else if (r.go >= GO_MIN && current && old?.level && rank(old.level) >= rank("standard")) {
-        // The work goes on where it is, at the level it had: one rung down from critical (the decision is made).
-        level = atMost(old.level, selector === "low" ? "hard" : "deep");
-        const floor = need(data, e.arms, level);
-        const here = e.arms.filter((a) => a.key === current && floor && reaches(a, floor) && eligible(e, a))
-          .sort((a, b) => total(data, b, level!) - total(data, a, level!))[0];
-        if (here) c = { key: here.key, effort: here.effort };
-        else if (usable(current) && !e.arms.some((a) => a.key === current)) c = { key: current, effort: old.effort }; // no data on it
-        else c = choose(e, level, current, old.ab?.[level]); // it does not reach the level, or is used up
+        source = r.why;
+      } else if (r.go >= GO_MIN && current && old?.level && old.level !== "light") {
+        // Critical drops to deep (the decision is made); otherwise a go-ahead inherits the exact depth.
+        depth = Math.min(depthBefore!, selector === "low" ? 2 : old.level === "critical" ? 3 : 4);
+        const d = depth, floor = need(e.floors, d), arms = own(current);
+        const here = rankArms(arms, floor ?? Infinity, (a) => total(data, a, d))[0];
+        c = usable(current) && (here || !arms.length) ? { key: current, effort: here?.effort ?? capEffort(data, current.split("/")[1], old.effort) }
+          : choose(e, depth, current, old);
         source = "go-ahead";
       } else {
-        level = levelOf(r.score, selector);
-        c = choose(e, level, current, old?.ab?.[level]);
+        c = choose(e, depth!, current, old, depthBefore !== undefined && depth! > depthBefore);
         source = "classifier";
       }
       const rating = "why" in r ? {} : { score: r.score, go: r.go, asked: name ? r.asked : undefined, ms: r.ms };
-      return finish(request, ctx, e, c, level, source, rating);
+      return finish(request, ctx, e, c, depth, source, rating);
     },
   });
 }

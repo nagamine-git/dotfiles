@@ -481,39 +481,29 @@ def compose(aa, bench, owner):
     return scores
 
 
-# --- the same rules as jev-router.ts, at the start of a conversation ---------------
+# --- jev-router.ts at the five centers, before context, auth and live quota -------------
 
-def spared(tiers, model, effort, e):
-    """The pair as the router sees it: a scarce model's cost counts more and its high efforts are not chosen. None: not chosen."""
-    s = (tiers.get("scarce") or {}).get(model)
-    if not s:
-        return e
-    if s.get("max_effort") in EFFORTS and EFFORTS.index(effort) > EFFORTS.index(s["max_effort"]):
-        return None
-    return {**e, "cost": e["cost"] * (s.get("cost_factor") or 1)} if isinstance(e.get("cost"), (int, float)) else e
-
-
-def arms(scores, tiers):
+def arms(scores, tiers, capped=True):
     for model, m in scores["models"].items():
         if m.get("in_pi") is False:
             continue
-        for effort in EFFORTS:
+        cap = ((tiers.get("scarce") or {}).get(model) or {}).get("max_effort")
+        efforts = EFFORTS[:EFFORTS.index(cap) + 1] if capped and cap in EFFORTS else EFFORTS
+        for effort in efforts:
             e = m["efforts"].get(effort)
-            e = e and spared(tiers, model, effort, e)
             if e and not e.get("excluded") and all(isinstance(e.get(k), (int, float)) for k in ("score", "cost", "seconds")) \
                     and e["cost"] > 0 and e["seconds"] > 0:
                 yield model, effort, e
 
 
 def need(scores, tiers, level):
-    def at(t):
-        return ((scores["models"].get(tiers[t]["id"]) or {}).get("efforts") or {}).get(tiers[t]["thinking"], {}).get("score")
-
-    def best(t):
-        return max([e["score"] for model, _, e in arms(scores, tiers) if model == tiers[t]["id"]] or [None])
-    std = at("default")
-    return {"light": (at("light"), False), "standard": (std, False), "hard": (None if std is None else std + STEP, False),
-            "deep": (best("default"), True), "critical": (best("peak"), False)}[level]
+    raw = {(m, f): e["score"] for m, f, e in arms(scores, tiers, capped=False)}
+    light, std = (raw.get((tiers[t]["id"], tiers[t]["thinking"])) for t in ("light", "default"))
+    top = max((s for (m, _), s in raw.items() if m == tiers["default"]["id"]), default=None)
+    peak = max((e["score"] for m, _, e in arms(scores, tiers) if m == tiers["peak"]["id"]), default=None)
+    critical = (top, True) if peak is not None and top is not None and peak <= top else (peak, False)
+    return {"light": (min(light, std) if light is not None and std is not None else light, False), "standard": (std, False),
+            "hard": (None if std is None else min(std + STEP, top), False), "deep": (top, True), "critical": critical}[level]
 
 
 def total(tiers, e, level):
@@ -547,7 +537,8 @@ def bench_candidates(scores, tiers, bench):
     names = {t["name"] for t in tasks()}
     want = []
     for level in LEVELS:
-        r = [x for x in ranked(scores, tiers, level) if x[0] * BENCH_RATIO >= ranked(scores, tiers, level)[0][0]][:BENCH_PER_LEVEL]
+        r = ranked(scores, tiers, level)
+        r = [x for x in r if x[0] * BENCH_RATIO >= r[0][0]][:BENCH_PER_LEVEL]
         if len({x[1] for x in r}) > 1:
             want += [(x[1], x[2]) for x in r]
     want += [(tiers[t]["id"], tiers[t]["thinking"]) for t in ("default", "light")]
@@ -735,8 +726,8 @@ svg{{width:100%;height:auto}} .grid{{stroke:#262626}} .ax{{fill:#888;font-size:1
 <h1>jev/auto の選び方</h1>
 <div class=dim>{html.escape(scores["source"])} ・ 取得 {html.escape(scores["fetched_at"])} ・ 段: {tier_line}</div>
 
-<h2>段階ごとに jev/auto が使うもの</h2>
-<p>各段階で、基準の点数に届く Claude と GPT の全モデル・全 effort のうち、総合点 = (点数 × あなたの係数)<sup>{w["intelligence"]:g}</sup> ÷ (コスト<sup>{w["cost"]:g}</sup> × 時間<sup>{w["speed"]:g}</sup>) がいちばん高いものを使います。会話の途中では、モデルを変えるとキャッシュを書き直すので、行きと帰りの書き直し費用を足しても 2 倍以上よいときだけ変えます。総合点が {AB_RATIO:.1f} 倍以内で並ぶ 2 つは、セッションごとにどちらかを黙って割り当てて成果で比べます。表は会話の最初の選択です。</p>
+<h2>5 つの基準点で jev/auto が使うもの</h2>
+<p>実際の基準は、分類器の点数 (0〜4) に応じて表の基準の間を線形補間します。その基準に届く Claude と GPT の全モデル・全 effort のうち、総合点 = (点数 × あなたの係数)<sup>{w["intelligence"]:g}</sup> ÷ (コスト<sup>{w["cost"]:g}</sup> × 時間<sup>{w["speed"]:g}</sup>) がいちばん高いものを使います。会話の途中では、モデルを変えるとキャッシュを書き直すので、行きと帰りの書き直し費用を足しても 2 倍以上よいときだけ変えます。総合点が {AB_RATIO:.1f} 倍以内で並ぶ 2 つは、セッションごとにどちらかを黙って割り当てて成果で比べます。表は会話の最初の選択です。</p>
 <div class=scroll><table><tr><th>段階</th><th>必要な点数</th><th>jev/auto</th><th>点数</th><th>$/タスク</th><th>時間</th><th>総合点</th><th>次点</th></tr>
 {"".join(rows)}</table></div>
 
@@ -760,7 +751,7 @@ svg{{width:100%;height:auto}} .grid{{stroke:#262626}} .ax{{fill:#888;font-size:1
 <h2>読み方の注意</h2>
 <ul>
 <li>$ は API 単価での 1 タスクの費用です。サブスクの利用枠の減り方はこれに比例すると仮定していますが、確かめていません。</li>
-<li>Fable は Max プランでも週の利用枠の 50% までです。そのため総合点ではコストを {spare.get("cost_factor", 1):g} 倍に数え、自動では {spare.get("max_effort", "max")} までしか使いません (max は名指ししたときだけ)。どちらかのサブスクが尽きると、そのプロバイダーを外して選びます (従量課金の API には切り替えません)。</li>
+<li>Fable は自動では {spare.get("max_effort", "max")} まで使います。実際のコスト補正は利用枠の消費ペースによります。この表には反映しません。サブスクが尽きたら候補から外します (従量課金の API には切り替えません)。</li>
 <li>段に入れるモデルと基準 (default 段の設定値) は .chezmoidata/pi.yaml で決めます。それ以外はこのデータから自動で変わります。</li>
 </ul>
 </html>

@@ -91,8 +91,10 @@ const ctx = {
     },
   },
 };
-(await import('./jev-router.ts')).default(pi);
+const router = await import('./jev-router.ts');
+router.default(pi);
 const out = {registered: virtual.map((v) => `${v.provider}/${v.id}`), notices, statuses, classified, routes: []};
+if (s.points) out.probes = s.points.map(([score, selector]) => [router.levelOf(score, selector), router.need(s.anchors, score)]);
 let state, previous;
 for (const r of s.requests ?? []) {
   request = r;
@@ -176,15 +178,35 @@ class PiRouter(unittest.TestCase):
 
     # --- the choice: floors and the total score ---
 
-    def test_each_level_gets_the_best_total_among_all_models_that_reach_its_floor(self):
-        cases = [(0.2, (TERRA, "medium")), (0.49, (TERRA, "medium")),   # light: >= Haiku high (29.9)
-                 (0.5, (SOL, "high")), (1.49, (SOL, "high")),           # standard: >= Opus medium (48.2), the owner's base
-                 (1.5, (FABLE, "low")), (2.49, (FABLE, "low")),         # hard: 5 more
-                 (2.5, (FABLE, "high")), (3.49, (FABLE, "high")),       # deep: more than Opus reaches at any effort (59.1)
-                 (3.5, (FABLE, "max")), (4.0, (FABLE, "max"))]          # critical: the best of the peak model
-        for score, want in cases:
-            with self.subTest(score=score):
-                self.assertEqual(self.routes(rating={"score": score}, requests=[{}]), [want])
+    def test_level_of_labels_the_nearest_center_but_need_interpolates(self):
+        anchors = [29.9, 48.2, 53.2, 59.1 + 1e-9, 64.6]
+        cases = [(0, "high", "light", 29.9), (0.5 - 1e-6, "high", "light", 39.05),
+                 (0.5, "high", "standard", 39.05), (1.5, "high", "hard", 50.7),
+                 (2.5, "high", "deep", 56.15), (3.5, "high", "critical", 61.85),
+                 (4, "low", "hard", 64.6), (2.25, "max", "deep", 54.675),
+                 (2.249, "max", "hard", 54.6691), (4, "max", "critical", 64.6)]
+        probes = self.run_router(anchors=anchors, points=[(sc, sel) for sc, sel, _, _ in cases])["probes"]
+        for (_, _, label, floor), (got_label, got_floor) in zip(cases, probes):
+            self.assertEqual(got_label, label)
+            self.assertAlmostEqual(got_floor, floor, places=4)
+
+    def test_the_selection_changes_at_arm_scores_not_at_label_boundaries(self):
+        scores_at_edges = [i + x for i in range(4) for x in (0.4999, 0.5001)]
+        routes = self.routes(requests=[{"rating": {"score": s}} for s in scores_at_edges])
+        self.assertEqual(routes[::2], [(SOL, "medium"), (SOL, "xhigh"), (FABLE, "medium"), (FABLE, "xhigh")])
+        self.assertEqual(routes[1::2], routes[::2])
+        # Fixed pool and weights, first A/B arm: the winning benchmark score does not fall as the floor rises.
+        routes = self.routes(requests=[{"rating": {"score": i / 100}} for i in range(401)])
+        reached = [AA[m][2][EFFORTS.index(e)][0] for m, e in routes]
+        self.assertEqual(reached, sorted(reached))
+        self.assertEqual(routes[::100], [(TERRA, "medium"), (SOL, "high"), (FABLE, "low"), (FABLE, "high"), (FABLE, "max")])
+
+    def test_at_deep_the_highest_default_score_is_no_longer_enough(self):
+        snapshot = scores()
+        snapshot["models"][OPUS]["efforts"]["max"]["cost"] = 0.01
+        (self.agent / "model-scores.json").write_text(json.dumps(snapshot))
+        self.assertEqual(self.routes(requests=[{"rating": {"score": s}} for s in (2.999, 3, 3.001)]),
+                         [(OPUS, "max"), (FABLE, "high"), (FABLE, "high")])
 
     def test_the_weights_of_the_total_come_from_the_tier_file(self):
         # Only intelligence counts: the highest score, whatever it costs.
@@ -196,17 +218,18 @@ class PiRouter(unittest.TestCase):
         (self.agent / "model-tiers.json").write_text(json.dumps(dict(TIERS, weights={"intelligence": 0, "cost": 0, "speed": 1})))
         self.assertEqual(self.routes(rating={"score": 1.0}, requests=[{}]), [(FABLE, "low")])  # 11.3 s
 
-    def test_a_scarce_model_counts_as_dearer_and_its_top_efforts_are_only_for_the_owner_to_name(self):
-        spare = dict(TIERS, scarce={FABLE: {"cost_factor": 2, "max_effort": "high"}})
+    def test_fable_has_no_fixed_cost_penalty_and_effort_above_high_requires_a_name(self):
+        spare = dict(TIERS, scarce={FABLE: {"max_effort": "high"}})
         (self.agent / "model-tiers.json").write_text(json.dumps(spare))
-        # hard: Fable low at twice its cost (5.7e7) is now behind Sol max (6.0e7): the two are tested against each other.
-        # critical: the best Fable effort that may be chosen is high. standard on Fable: back to Sol at once (16x).
-        got = [self.routes(rating={"score": sc}, random=rnd, requests=[{"state": st, "tokens": 50_000 if st else 0}])[0]
-               for sc, rnd, st in ((2.0, 0, None), (2.0, 0.9, None), (3.0, 0, None), (3.9, 0, None), (1.0, 0, self.on(FABLE, "low", "hard")))]
-        self.assertEqual(got, [(SOL, "max"), (FABLE, "low"), (FABLE, "high"), (FABLE, "high"), (SOL, "high")])
-        named = [self.routes(rating={"score": 3.9, "asked": 0.9}, requests=[{"user": text}])[0] for text in ("fable で", "fable max で")]
-        self.assertEqual(named, [(FABLE, "high"), (FABLE, "max")])
-        self.assertEqual(self.routes(noClassifier=True, requests=[{"user": "fable で"}]), [(FABLE, "high")])
+        requests = [{"rating": {"score": sc}, "random": rnd} for sc, rnd in ((2, 0), (2, 0.9), (3, 0), (4, 0))]
+        self.assertEqual(self.routes(requests=requests), [(FABLE, "low"), (FABLE, "medium"), (FABLE, "high"), (FABLE, "high")])
+        named = [{"user": name} for name in ("fable で", "fable xhigh で", "fable max で")]
+        self.assertEqual(self.routes(rating={"score": 4, "asked": 0.9}, requests=named),
+                         [(FABLE, "high"), (FABLE, "xhigh"), (FABLE, "max")])
+        (self.agent / "model-scores.json").unlink()
+        self.assertEqual(self.routes(rating={"score": 4}, requests=[{}, *named]),
+                         [(FABLE, "high"), (FABLE, "high"), (FABLE, "xhigh"), (FABLE, "max")])
+        self.assertEqual(self.routes(noClassifier=True, requests=named), [(FABLE, "high"), (FABLE, "xhigh"), (FABLE, "max")])
 
     def test_the_owner_s_factor_changes_the_ranking_but_not_who_reaches_the_floor(self):
         enough = {"f": 1.0, "n": 30}
@@ -222,6 +245,26 @@ class PiRouter(unittest.TestCase):
         # A factor never lifts a model over a floor: Opus max (59.1) is not deep (> 59.1) even at 1.1.
         (self.agent / "model-scores.json").write_text(json.dumps(scores({(OPUS, "max"): {"deep": {"f": 1.1, "n": 30}}})))
         self.assertEqual(self.routes(rating={"score": 3.0}, requests=[{}]), [(FABLE, "high")])
+
+    def test_personal_factors_do_not_jump_when_the_label_changes(self):
+        owner = {(SOL, "xhigh"): {"standard": {"f": 1.1}, "hard": {"f": 0.9}},
+                 (FABLE, "low"): {"standard": {"f": 0.9}, "hard": {"f": 1.1}}}
+        (self.agent / "model-scores.json").write_text(json.dumps(scores(owner)))
+        self.assertEqual(self.routes(requests=[{"rating": {"score": sc}} for sc in (1.4999, 1.5001, 1.8)]),
+                         [(SOL, "xhigh"), (SOL, "xhigh"), (FABLE, "low")])
+
+    def test_a_harder_turn_does_not_lower_the_benchmark_of_an_available_arm(self):
+        owner = {(SOL, "xhigh"): {"standard": {"f": 1.1}, "hard": {"f": 0.9}},
+                 (FABLE, "low"): {"standard": {"f": 0.9}, "hard": {"f": 1.1}}}
+        snapshot = scores(owner)
+        snapshot["models"][SOL]["efforts"]["xhigh"]["score"] = 55.6
+        (self.agent / "model-scores.json").write_text(json.dumps(snapshot))
+        requests = [{"rating": {"score": sc}} for sc in (1.49, 1.8)]
+        self.assertEqual(self.routes(requests=requests), [(SOL, "xhigh"), (FABLE, "low")])
+        self.assertEqual(self.routes(chain=True, requests=requests), [(SOL, "xhigh"), (SOL, "xhigh")])
+        spent = dict(self.quota(window="7d_oi"), model=FABLE)
+        self.assertEqual(self.routes(chain=True, requests=[{"rating": {"score": 3}},
+            {"rating": {"score": 3.2}, "responses": [spent]}]), [(FABLE, "high"), (OPUS, "max")])
 
     def test_without_score_data_each_level_uses_its_own_tier(self):
         (self.agent / "model-scores.json").unlink()
@@ -329,7 +372,7 @@ class PiRouter(unittest.TestCase):
                  (self.on(OPUS, "high"), (OPUS, "medium"), self.on(OPUS, "medium")),      # its best effort for the level
                  (self.on(FABLE, "max", "critical"), (FABLE, "high"), self.on(FABLE, "high", "deep")),
                  (self.on(TERRA, "medium", "light"), (TERRA, "medium"),                     # after a light exchange: routed as light
-                  self.on(TERRA, "medium", "light", ab={"light": f"openai/{TERRA}:medium"})),
+                  self.on(TERRA, "medium", "light", depth=0.1, ab={"light": f"openai/{TERRA}:medium"})),
                  (self.on(TERRA, "max", "hard"), (FABLE, "low"), None),                    # Terra does not reach hard: a real choice
                  ({"model": "openai/gpt-9-nova", "effort": "high", "level": "standard"}, ("gpt-9-nova", "high"), None),  # no data on it
                  (None, (TERRA, "medium"), None)]
@@ -339,6 +382,12 @@ class PiRouter(unittest.TestCase):
                 self.assertEqual((out["id"], out["thinking"]), want)
                 if new_state or (state and want == (state["model"].split("/")[1], state["effort"])):
                     self.assertEqual(out["state"], new_state)  # no new state where nothing changed
+
+    def test_a_go_ahead_inherits_the_continuous_depth_even_when_the_new_rating_is_lower(self):
+        state = self.on(FABLE, "medium", "hard", depth=2.3)
+        out = self.run_router(rating={"score": 0.1, "go": 0.9}, requests=[{"state": state, "user": "進めて"}])
+        self.assertEqual(out["routes"][0], {"id": FABLE, "thinking": "medium", "state": None})
+        self.assertAlmostEqual(self.log()[-1]["floor"], 54.97)
 
     def test_a_model_the_owner_asks_for_is_used_and_the_effort_written_after_its_name(self):
         cases = [("fable で考えて", {"score": 1.0}, (FABLE, "high")),          # Fable by name is at least deep
@@ -371,7 +420,8 @@ class PiRouter(unittest.TestCase):
         self.assertEqual(self.routes(rating={"score": 3.9}, requests=[{"level": "low"}]), [(FABLE, "low")])
         self.assertEqual(self.routes(rating={"asked": 0.9, "score": 3.9}, requests=[{"level": "low", "user": "fable で"}]), [(FABLE, "low")])
         self.assertEqual(self.routes(rating={"score": 2.3}, requests=[{"level": "high"}, {"level": "max"}]),
-                         [(FABLE, "low"), (FABLE, "high")])
+                         [(FABLE, "medium"), (FABLE, "high")])
+        self.assertEqual(self.routes(rating={"score": 2.3}, requests=[{"level": "low"}]), [(FABLE, "low")])
 
     def test_without_the_classifier_a_name_alone_decides_and_the_rest_stays(self):
         for scenario in ({"noClassifier": True}, {"classifierThrows": True}):
@@ -515,6 +565,14 @@ class PiRouter(unittest.TestCase):
         self.assertEqual(self.log()[0]["quota"], [f"{FABLE} 7d_oi"])
         self.assertNotIn("detour", out["routes"][0]["state"])  # Claude itself is still there
         self.assertEqual(self.routes(rating=self.DEEP, requests=[{"now": 1_800_003_601_000}]), [(FABLE, "high")])  # after the reset
+
+    def test_fable_s_cap_cannot_be_bypassed_by_a_name_or_missing_scores(self):
+        (self.agent / "model-scores.json").unlink()
+        spent = dict(self.quota(window="7d_oi"), model=FABLE)
+        for no_classifier in (False, True):
+            self.assertEqual(self.routes(rating=self.DEEP, noClassifier=no_classifier, requests=[
+                {"responses": [spent], "user": "fable max で"}, {"state": self.on(FABLE, "high", "deep")}]),
+                [(OPUS, "medium"), (OPUS, "medium")])
 
     def test_only_confirmed_pi_anthropic_subscription_responses_are_quota_evidence(self):
         for scenario, response in [({}, dict(self.quota(), provider="openai", model=SOL)),
@@ -665,16 +723,16 @@ class ModelRadar(unittest.TestCase):
         self.assertEqual(picks, {"light": (TERRA, "medium", (SOL, "low")), "standard": (SOL, "high", None),
                                  "hard": (FABLE, "low", (FABLE, "medium")), "deep": (FABLE, "high", None), "critical": (FABLE, "max", None)})
         self.assertAlmostEqual(radar.AB_RATIO, (1.1 / 0.9) ** 6)
-        spare = dict(TIERS, scarce={FABLE: {"cost_factor": 2, "max_effort": "high"}})
+        spare = dict(TIERS, scarce={FABLE: {"max_effort": "high"}})
         self.assertEqual([radar.choice(snap, spare, lv) for lv in ("hard", "deep", "critical")],
-                         [(SOL, "max", (FABLE, "low")), (FABLE, "high", None), (FABLE, "high", None)])
+                         [(FABLE, "low", (FABLE, "medium")), (FABLE, "high", None), (FABLE, "high", None)])
         page = radar.report(radar.compose(snap, {}, {}), TIERS)
         for text in ("jev/auto の選び方", "<svg", "A/B テスト中", "あなたの成果スコア"):
             self.assertIn(text, page)
         case = PiRouter("test_registers_jev_auto_only_with_tier_data")
         case.setUp()
         try:  # the router at the start of a conversation: the same pairs; with the other draw, the rivals
-            first = [case.routes(rating={"score": sc}, random=0, requests=[{}])[0] for sc in (0.2, 1.0, 2.0, 3.0, 3.9)]
+            first = [case.routes(rating={"score": sc}, random=0, requests=[{}])[0] for sc in range(5)]
             second = [case.routes(rating={"score": sc}, random=0.9, requests=[{}])[0] for sc in (0.2, 2.0)]
         finally:
             case.doCleanups()
@@ -818,7 +876,7 @@ class TierFile(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         data = json.loads(proc.stdout)
         self.assertEqual(sorted(data), ["default", "light", "peak", "scarce", "strong", "weights"])
-        self.assertEqual(data["scarce"], {FABLE: {"cost_factor": 2, "max_effort": "high"}})  # the owner, 2026-11-15
+        self.assertEqual(data["scarce"], {FABLE: {"max_effort": "high"}})
         self.assertEqual(data["weights"], {"intelligence": 6, "cost": 2, "speed": 1})
         self.assertEqual((data["default"]["id"], data["default"]["thinking"]), (OPUS, "medium"))  # the owner's base (2026-11-15)
         for tier in ("default", "strong", "peak", "light"):
