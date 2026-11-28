@@ -1,71 +1,6 @@
 {
-  "last_run": "2026-11-27",
+  "last_run": "2026-11-28",
   "seen": [
-    {
-      "tool": "helix 25.07 (表記訂正)",
-      "decided_at": "2026-11-10",
-      "decision": "⌀ [確認済] 公式タグ直接確認。最新は25.07、過去radarの「25.07.1」表記は旧v0.x系タグによるソート誤認の誤記。実害なし"
-    },
-    {
-      "tool": "freee-mcp v0.37.11 最新版確認",
-      "decided_at": "2026-11-10",
-      "decision": "⌀ [確認済] git ls-remote --tags直接確認、変化なし。無効化済みのため優先度低い"
-    },
-    {
-      "tool": "CachyOS 11月リリース",
-      "decided_at": "2026-11-10",
-      "decision": "⌀ [確認済] WebSearchでも11月版ISOの発表未確認、直近は依然8月版"
-    },
-    {
-      "tool": "ROCm CachyOSリポジトリ反映状況",
-      "decided_at": "2026-11-10",
-      "decision": "⌀ [確認済] packages.cachyos.org直接確認、hsa-rocr 7.1.0系・rocprofiler 7.1.1系中心、アップストリーム7.2.4系への追従なし"
-    },
-    {
-      "tool": "freee/マネーフォワード/弥生 AI機能動向",
-      "decided_at": "2026-11-10",
-      "decision": "⌀ [確認済] 11月固有の新規発表確認できず、既出動向から変化なし"
-    },
-    {
-      "tool": "一人社長/一人法人向けバックオフィスAI SaaS",
-      "decided_at": "2026-11-10",
-      "decision": "⌀ [確認済] 11月固有の新サービス発表は確認できず、既出(マネーフォワード「ひとり法人プラン」等)の範囲内"
-    },
-    {
-      "tool": "Codex CLI/Antigravity CLI/Cursor",
-      "decided_at": "2026-11-10",
-      "decision": "⌀ [再掲:進行あり、確認済] Antigravity CLIがv1.5.0(11/4)→v1.5.1(11/5)、ACP editor agent mode等追加。Codex CLIはv0.166.0止まり、Cursorも確認できず。本環境はこれらCLI未使用のため導入動機なし"
-    },
-    {
-      "tool": "新規MCPサーバー調査",
-      "decided_at": "2026-11-10",
-      "decision": "⌀ [推定] mcp.so/Smithery/公式Registry等の11月固有の新着で話題性のある実用サーバーは確認できず"
-    },
-    {
-      "tool": "自宅サーバー/監視/バックアップ/電源/ストレージ/ネットワーク",
-      "decided_at": "2026-11-10",
-      "decision": "⌀ [確認済] 11月固有の新着ツールは見つからず、既出(Duplicati/Backrest/BorgBackup等)の範囲内"
-    },
-    {
-      "tool": "Hyprland/niri/sway/river WM動向",
-      "decided_at": "2026-11-10",
-      "decision": "⌀ [確認済] 11月固有の発表は見つからず、既知情報(niri 25.11のalt-tab・Hyprland 0.54のワークスペース別レイアウト等)から変化なし"
-    },
-    {
-      "tool": "zellij v0.46.0 (デスクトップ端末エミュレータ機能 zellij terminal追加)",
-      "decided_at": "2026-11-11",
-      "decision": "★ [確認済] 多重化ツールが端末エミュレータ機能まで取り込むパラダイム変化だが、本機はherdr+ghostty/foot運用でzellij自体未導入のため移行動機なし"
-    },
-    {
-      "tool": "freee-mcp v0.37.12 最新版確認",
-      "decided_at": "2026-11-11",
-      "decision": "⌀ [確認済] GitHub Release直接確認、差分記載なし。無効化済みのため優先度低い"
-    },
-    {
-      "tool": "Claude Code v2.1.322 最新版確認",
-      "decided_at": "2026-11-11",
-      "decision": "⌀ [確認済] 公式CHANGELOG.md(raw)直接確認、11/10判定から新規リリースなし"
-    },
     {
       "tool": "Hyprland v0.57.2/niri v26.04/lazygit v0.66.3/jj v0.47.1/blink.cmp v1.10.2/Ghostty v1.4.0/chezmoi v2.74.1/Tailscale v1.104.6 最新版確認",
       "decided_at": "2026-11-11",
@@ -1000,6 +935,71 @@
       "tool": "Hyprland/niri/sway/river WM動向",
       "decided_at": "2026-11-27",
       "decision": "⌀ [確認済] 11月固有の発表・方向転換なし"
+    },
+    {
+      "tool": "Claude Code v2.1.332 最新版確認",
+      "decided_at": "2026-11-28",
+      "decision": "⌀ [確認済] 公式CHANGELOG.md(raw、WebFetch文字位置0〜100000)直接確認、最新章は依然v2.1.332のまま11/25判定から新規リリースなし"
+    },
+    {
+      "tool": "Hyprland/niri/lazygit/jj/zellij/chezmoi/blink.cmp/Ghostty/sheldon 最新版確認",
+      "decided_at": "2026-11-28",
+      "decision": "⌀ [確認済] git ls-remote --tags直接確認、いずれも変化なし"
+    },
+    {
+      "tool": "helix 25.07.1 (表記問題再発)",
+      "decided_at": "2026-11-28",
+      "decision": "⌀ [確認済、既知の表記問題] git ls-remoteのバージョンソートは旧v0.x系タグが上位に出る誤認が再発するが、11/11判定で訂正済みの通り正しい最新は25.07.1のまま変化なし"
+    },
+    {
+      "tool": "Tailscale v1.106.1/v1.107.0-pre 最新版確認",
+      "decided_at": "2026-11-28",
+      "decision": "⌀ [確認済] git ls-remote --tags直接確認、進行なし"
+    },
+    {
+      "tool": "mise vfox-v2026.11.14 最新版確認",
+      "decided_at": "2026-11-28",
+      "decision": "⌀ [確認済] git ls-remote --tags直接確認、変化なし"
+    },
+    {
+      "tool": "freee-mcp 最新版確認",
+      "decided_at": "2026-11-28",
+      "decision": "⌀ [確認済] npx freee-mcp@latest運用で自動反映済み、無効化継続中のため優先度低いまま"
+    },
+    {
+      "tool": "CachyOS 11月リリース",
+      "decided_at": "2026-11-28",
+      "decision": "⌀ [確認済] WebSearchでも11月版ISOの発表は依然未確認、直近は8月版のまま"
+    },
+    {
+      "tool": "ROCm CachyOSリポジトリ反映状況",
+      "decided_at": "2026-11-28",
+      "decision": "⌀ [不明] packages.cachyos.orgの各パッケージページは日付非表示、WebSearchでも11月固有の反映情報見つからず、前回判定維持"
+    },
+    {
+      "tool": "freee/マネーフォワード/弥生 AI機能動向・一人社長向けバックオフィスSaaS",
+      "decided_at": "2026-11-28",
+      "decision": "⌀ [確認済] 11月固有の新規発表確認できず、既出(kaname AI・プエンテ「A子さん」・采配(SAIHAI)・rakumoエージェント等)の範囲内"
+    },
+    {
+      "tool": "Codex CLI/Antigravity CLI/Cursor",
+      "decided_at": "2026-11-28",
+      "decision": "⌀ [不明] 出典間でバージョン表記不一致のまま確度低い。本環境は未使用のため導入動機なし"
+    },
+    {
+      "tool": "新規MCPサーバー調査",
+      "decided_at": "2026-11-28",
+      "decision": "⌀ [推定] mcpmarket日別ページは10月分までの表示、本環境の既存MCP構成に直撃する実用サーバーは確認できず"
+    },
+    {
+      "tool": "nvim補完/LSP/ピッカー動向(blink.cmp/nvim-cmp/picker.nvim等)",
+      "decided_at": "2026-11-28",
+      "decision": "⌀ [推定] 11月固有の新規リリース確認できず"
+    },
+    {
+      "tool": "自宅サーバー/監視/バックアップ/電源/ストレージ/ネットワーク",
+      "decided_at": "2026-11-28",
+      "decision": "⌀ [不明] 一般的な解説記事・企業向け製品情報のみで、本機個別の新着ツールは確認できず"
     }
   ]
 }
