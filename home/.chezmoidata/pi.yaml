@@ -50,6 +50,10 @@ pi:
       intelligence: 6
       cost: 2
       speed: 1
+    # families: 自動で選ぶ候補の系統 (本人 2026-12-02)。補助モデル (Haiku・Sonnet・Terra・Luna) は名指しのときだけ使い、
+    # 軽い依頼は主力モデルの effort (low など) で下げる。補助モデルとの往復はキャッシュの書き直しになるため
+    # (直近 30 日で API 換算 $48)。系統名は model-scores.json の family。
+    families: [opus, fable, sol, astra]
     # Fable のコストは利用枠のペースだけで補正する。max_effort を超える effort は名前の直後に書いたときだけ使う。
     scarce:
       claude-fable-5-2:

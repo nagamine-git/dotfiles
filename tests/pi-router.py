@@ -52,7 +52,8 @@ def scores(owner=None):
         for (m, e), o in (owner or {}).items():
             if m == mid:
                 efforts[e]["owner"] = o
-        models[mid] = {"provider": provider, "name": mid, "in_pi": True, "price": {"cache_write": write}, "efforts": efforts}
+        family = mid.split("-")[1] if provider == "anthropic" else mid.split("-")[-1]
+        models[mid] = {"provider": provider, "family": family, "name": mid, "in_pi": True, "price": {"cache_write": write}, "efforts": efforts}
     return {"source": "test", "fetched_at": "2026-11-15T00:00:00+00:00", "models": models}
 
 
@@ -247,6 +248,16 @@ class PiRouter(unittest.TestCase):
         (self.agent / "model-scores.json").write_text(json.dumps(scores({(OPUS, "max"): {"deep": {"f": 1.1, "n": 30}}})))
         self.assertEqual(self.routes(rating={"score": 3.0}, requests=[{}]), [(FABLE, "high")])
 
+    def test_main_families_only_and_light_turns_take_low_effort_without_moving_the_floors(self):
+        (self.agent / "model-tiers.json").write_text(json.dumps(dict(TIERS, families=["opus", "fable", "sol", "astra"])))
+        fresh = self.routes(requests=[{"rating": {"score": sc}} for sc in (0, 0.5, 1, 2, 3, 4)])
+        self.assertEqual(fresh, [(SOL, "low"), (SOL, "medium"), (SOL, "high"), (FABLE, "low"), (FABLE, "high"), (FABLE, "max")])
+        self.assertEqual([round(e["floor"], 2) for e in self.log()[:2]], [29.9, 39.05])  # Haiku still sets light's floor
+        light = {"rating": {"score": 0}, "tokens": 200_000}
+        self.assertEqual(self.routes(requests=[dict(light, state=self.on(OPUS, "medium")), dict(light, state=self.on(ASTRA, "medium"))]),
+                         [(OPUS, "low"), (ASTRA, "low")])  # light on the model in use: its low effort, no switch
+        self.assertEqual(self.routes(rating={"score": 0, "asked": 0.9}, requests=[{"user": "haiku で要約"}]), [(HAIKU, "high")])
+
     def test_task_is_a_ranking_signal_at_the_same_depth_not_a_change_to_eligibility(self):
         owner = {(FABLE, "low"): {"engineering:hard": {"f": 0.9, "n": 30}},
                  (FABLE, "medium"): {"engineering:hard": {"f": 1.1, "n": 30}},
@@ -408,7 +419,7 @@ class PiRouter(unittest.TestCase):
                  (self.on(OPUS, "high"), (OPUS, "medium"), self.on(OPUS, "medium")),      # its best effort for the level
                  (self.on(FABLE, "max", "critical"), (FABLE, "high"), self.on(FABLE, "high", "deep")),
                  (self.on(TERRA, "medium", "light"), (TERRA, "medium"),                     # after a light exchange: routed as light
-                  self.on(TERRA, "medium", "light", depth=0.1, ab={"light": f"openai/{TERRA}:medium"})),
+                  self.on(TERRA, "medium", "light", depth=0.1)),  # no surplus is paid for, so no near tie
                  (self.on(TERRA, "max", "hard"), (FABLE, "low"), None),                    # Terra does not reach hard: a real choice
                  ({"model": "openai/gpt-9-nova", "effort": "high", "level": "standard"}, ("gpt-9-nova", "high"), None),  # no data on it
                  (None, (TERRA, "medium"), None)]
@@ -944,7 +955,8 @@ class TierFile(unittest.TestCase):
                                   capture_output=True, text=True, timeout=60)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         data = json.loads(proc.stdout)
-        self.assertEqual(sorted(data), ["default", "light", "peak", "scarce", "strong", "weights"])
+        self.assertEqual(sorted(data), ["default", "families", "light", "peak", "scarce", "strong", "weights"])
+        self.assertEqual(data["families"], ["opus", "fable", "sol", "astra"])
         self.assertEqual(data["scarce"], {FABLE: {"max_effort": "high"}})
         self.assertEqual(data["weights"], {"intelligence": 6, "cost": 2, "speed": 1})
         self.assertEqual((data["default"]["id"], data["default"]["thinking"]), (OPUS, "medium"))  # the owner's base (2026-11-15)

@@ -6,6 +6,9 @@
 {{-   if hasKey . "weights" -}}
 {{-     $out = set $out "weights" .weights -}}
 {{-   end -}}
+{{-   if hasKey . "families" -}}
+{{-     $out = set $out "families" .families -}}
+{{-   end -}}
 {{-   if hasKey . "scarce" -}}
 {{-     $out = set $out "scarce" .scarce -}}
 {{-   end -}}

@@ -490,9 +490,10 @@ def compose(aa, bench, owner):
 
 # --- jev-router.ts at the five centers, before context, auth and live quota -------------
 
-def arms(scores, tiers, capped=True):
+def arms(scores, tiers, capped=True, candidates=False):
+    families = tiers.get("families") or []
     for model, m in scores["models"].items():
-        if m.get("in_pi") is False:
+        if m.get("in_pi") is False or (candidates and families and m.get("family") not in families):
             continue
         cap = ((tiers.get("scarce") or {}).get(model) or {}).get("max_effort")
         efforts = EFFORTS[:EFFORTS.index(cap) + 1] if capped and cap in EFFORTS else EFFORTS
@@ -513,10 +514,10 @@ def need(scores, tiers, level):
             "hard": (None if std is None else min(std + STEP, top), False), "deep": (top, True), "critical": critical}[level]
 
 
-def total(tiers, e, level):
+def total(tiers, e, level, cap=math.inf):
     w = {**WEIGHTS, **(tiers.get("weights") or {})}
     f = ((e.get("owner") or {}).get(level) or {}).get("f") or 1
-    return (e["score"] * f) ** w["intelligence"] / (e["cost"] ** w["cost"] * e["seconds"] ** w["speed"])
+    return (min(e["score"], cap) * f) ** w["intelligence"] / (e["cost"] ** w["cost"] * e["seconds"] ** w["speed"])
 
 
 def ranked(scores, tiers, level):
@@ -524,7 +525,9 @@ def ranked(scores, tiers, level):
     n, above = need(scores, tiers, level)
     if n is None:
         return []
-    ok = [(total(tiers, e, level), model, effort, e) for model, effort, e in arms(scores, tiers) if (e["score"] > n if above else e["score"] >= n)]
+    cap = n + STEP if level == "light" else math.inf  # light pays for no surplus beyond floor + STEP (router: depth 0)
+    ok = [(total(tiers, e, level, cap), model, effort, e) for model, effort, e in arms(scores, tiers, candidates=True)
+          if (e["score"] > n if above else e["score"] >= n)]
     return sorted(ok, key=lambda r: -r[0])
 
 

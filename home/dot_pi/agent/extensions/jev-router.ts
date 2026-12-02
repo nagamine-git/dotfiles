@@ -5,6 +5,8 @@
  * depth at hard; max adds MAX_SHIFT. Go-aheads normally inherit depth and task (critical drops to deep).
  * model-radar updates scores, cost, time and bounded outcome factors. Task factors fall back to general
  * ones and only rank eligible arms: (score × factor)^6 / (cost^2 × seconds), with configurable weights.
+ * Automatic candidates are the tier file's `families` (owner 2026-12-02: Opus, Fable, Sol, Astra); names reach
+ * others. Below depth 1 a score counts only up to the floor + STEP / (1 - depth), so light turns take low effort.
  * A model switch must win by SWITCH_MARGIN after adding round-trip cache writes. Effort alone keeps
  * the cache (measured 2026-11-15). Near ties get a silent A/B assignment per session, depth label and task.
  * Logs contain routing metadata and outcomes, not text. The classifier key stays out of process.env.
@@ -55,10 +57,11 @@ const LEVELS = ["light", "standard", "hard", "deep", "critical"] as const;
 type Tier = "default" | "strong" | "peak" | "light";
 type Level = (typeof LEVELS)[number];
 type TierSpec = { provider: string; id: string; thinking: string };
-type Data = Record<Tier, TierSpec> & { weights?: Partial<typeof WEIGHTS>; scarce?: Record<string, { max_effort?: string }> };
+type Data = Record<Tier, TierSpec> & { weights?: Partial<typeof WEIGHTS>; scarce?: Record<string, { max_effort?: string }>;
+  families?: string[] };
 /** A model at an effort, with what is known about it. `write`: USD per 1M tokens written to the cache. */
 type Arm = { key: string; provider: string; id: string; effort: string; score: number; cost: number; seconds: number;
-  write: number; owner?: Record<string, { f?: number; n?: number }> };
+  write: number; family?: string; owner?: Record<string, { f?: number; n?: number }> };
 /** `ab`: the arm ("provider/id:effort") this session was given for a level. `detour`: a provider is left out. */
 type State = { model: string; effort: string; level?: Level; depth?: number; task?: Task; ab?: Record<string, string>; detour?: true };
 const TIER_NAMES: Tier[] = ["default", "strong", "peak", "light"];
@@ -131,7 +134,7 @@ function loadArms(): Arm[] {
         const e = m.efforts?.[effort];
         if (!e || e.excluded || !finite(e.score) || !finite(e.cost) || !finite(e.seconds) || e.cost <= 0 || e.seconds <= 0) continue;
         arms.push({ key: `${m.provider}/${id}`, provider: m.provider, id, effort, score: e.score, cost: e.cost,
-          seconds: e.seconds, write, owner: e.owner && typeof e.owner === "object" ? e.owner : undefined });
+          seconds: e.seconds, write, family: typeof m.family === "string" ? m.family : undefined, owner: e.owner && typeof e.owner === "object" ? e.owner : undefined });
       }
     }
   } catch { /* an unreadable file is no data */ }
@@ -321,8 +324,10 @@ export function need(points: readonly number[], depth: number): number | undefin
   return finite(a) && finite(b) ? lerp(a, b, depth - lo) : undefined;
 }
 
-/** The total score: (score x owner's factor)^6 / (cost^2 x seconds). `extra`: USD added to the cost. */
-function total(data: Data, a: Arm, depth: number, task?: Task, extra = 0): number {
+const ceiling = (floors: number[], depth: number) => depth < 1 ? (need(floors, depth) ?? Infinity) + STEP / (1 - depth) : Infinity;
+
+/** The total score: (min(score, cap) x owner's factor)^6 / (cost^2 x seconds). `extra`: USD added to the cost. */
+function total(data: Data, a: Arm, depth: number, task?: Task, extra = 0, cap = Infinity): number {
   const w = { ...WEIGHTS, ...data.weights };
   const factor = (i: number) => {
     const level = LEVELS[i], f = a.owner?.[bucket(level, task)]?.f ?? a.owner?.[level]?.f;
@@ -330,7 +335,7 @@ function total(data: Data, a: Arm, depth: number, task?: Task, extra = 0): numbe
   };
   // Interpolate factors at the anchors, so a label change cannot jump the ranking.
   const lo = Math.floor(depth), f = lerp(factor(lo), factor(Math.ceil(depth)), depth - lo);
-  return (a.score * f) ** w.intelligence / ((a.cost + extra) ** w.cost * a.seconds ** w.speed);
+  return (Math.min(a.score, cap) * f) ** w.intelligence / ((a.cost + extra) ** w.cost * a.seconds ** w.speed);
 }
 
 /** `model`: a window that holds one model only (Anthropic's 7d_oi on Fable's responses); else the whole provider. */
@@ -530,7 +535,8 @@ export default function (pi: ExtensionAPI) {
     const spent = quota.modelsOut();
     for (const [model, window] of Object.entries(spent)) why.push(`${model} ${window}`);
     const raw = loadArms();
-    const arms = raw.filter((a) => capArm(data, a)).map((a) => ({ ...a, cost: a.cost * quota.pace(a.provider, a.id) }));
+    const arms = raw.filter((a) => capArm(data, a) && (!data.families?.length || data.families.includes(a.family ?? "")))
+      .map((a) => ({ ...a, cost: a.cost * quota.pace(a.provider, a.id) }));
     return { ctx, arms, floors: anchors(data, raw), tokens: finite(tokens) ? tokens : 0, out, spent, why, task: state?.task };
   };
 
@@ -573,7 +579,7 @@ export default function (pi: ExtensionAPI) {
     const pool = e.arms.filter((a) => eligible(e, a));
     const level = levelOf(depth), group = bucket(level, e.task), floor = need(e.floors, depth);
     if (!pool.length || floor === undefined) return byTier(e, level, current);
-    const t = (a: Arm, extra = 0) => total(data, a, depth, e.task, extra);
+    const cap = ceiling(e.floors, depth), t = (a: Arm, extra = 0) => total(data, a, depth, e.task, extra, cap);
     // On a harder user request, do not trade down in benchmark quality while the current arm is still available.
     const previous = rising && old ? pool.find((a) => a.key === old.model && a.effort === old.effort) : undefined;
     const ok = rankArms(pool, Math.max(floor, previous?.score ?? floor), t);
@@ -687,7 +693,7 @@ export default function (pi: ExtensionAPI) {
         depth = name.tier === "peak" ? (s === undefined ? 4 : Math.max(s, 3)) : name.tier === "default" ? Math.min(s ?? 1, 2)
           : name.tier === "light" ? 0 : s;
         if (depth !== undefined && s !== undefined && selector === "low") depth = Math.min(depth, 2);
-        const t = (a: Arm) => total(data, a, depth ?? 1, e.task);
+        const t = (a: Arm) => total(data, a, depth ?? 1, e.task, 0, ceiling(e.floors, depth ?? 1));
         const floor = depth === undefined ? undefined : need(e.floors, depth), arms = own(k);
         const effort = name.effort ?? (floor === undefined ? undefined : (rankArms(arms, floor, t)[0] ?? bestScore(arms, t))?.effort);
         c = usable(k) ? { key: k, effort: effort ?? capEffort(data, m.id, m.thinking) } : choose(e, depth ?? 1, undefined, old);
@@ -707,7 +713,7 @@ export default function (pi: ExtensionAPI) {
         depth = Math.min(depthBefore!, selector === "low" ? 2 : old.level === "critical" ? 3 : 4);
         e.task = old.task;
         const d = depth, floor = need(e.floors, d), arms = own(current);
-        const here = rankArms(arms, floor ?? Infinity, (a) => total(data, a, d, e.task))[0];
+        const here = rankArms(arms, floor ?? Infinity, (a) => total(data, a, d, e.task, 0, ceiling(e.floors, d)))[0];
         c = usable(current) && (here || !arms.length) ? { key: current, effort: here?.effort ?? capEffort(data, current.split("/")[1], old.effort) }
           : choose(e, depth, current, old);
         source = "go-ahead";
