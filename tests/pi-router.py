@@ -86,6 +86,7 @@ const ctx = {
       const bool = (k, fallback) => (input.questions[k] ? {[k]: {type: "bool", probability: r[k] ?? fallback}} : {});
       return {stopReason: "stop", answers: {
         level: {type: "score", score: r.score ?? 1, confidence: 1},
+        ...(r.task ? {task: {type: "choice", choice: r.task, probabilities: {[r.task]: r.taskProbability ?? 1}}} : {}),
         go: {type: "bool", probability: r.go ?? 0},
         ...bool("asked", 1), ...bool("failed", 0), ...bool("done", 0), ...bool("shipped", 0)}};
     },
@@ -246,6 +247,18 @@ class PiRouter(unittest.TestCase):
         (self.agent / "model-scores.json").write_text(json.dumps(scores({(OPUS, "max"): {"deep": {"f": 1.1, "n": 30}}})))
         self.assertEqual(self.routes(rating={"score": 3.0}, requests=[{}]), [(FABLE, "high")])
 
+    def test_task_is_a_ranking_signal_at_the_same_depth_not_a_change_to_eligibility(self):
+        owner = {(FABLE, "low"): {"engineering:hard": {"f": 0.9, "n": 30}},
+                 (FABLE, "medium"): {"engineering:hard": {"f": 1.1, "n": 30}},
+                 (OPUS, "medium"): {"engineering:hard": {"f": 1.1, "n": 30}}}
+        (self.agent / "model-scores.json").write_text(json.dumps(scores(owner)))
+        self.assertEqual(self.routes(rating={"score": 2}, requests=[
+            {"rating": {"task": "engineering"}}, {"rating": {"task": "research"}},
+            {"rating": {"task": "engineering", "taskProbability": 0.59}}, {"rating": {"task": "unknown"}},
+            {"rating": {"task": "engineering"}, "responses": [dict(self.quota(window="7d_oi"), model=FABLE)]},
+        ]), [(FABLE, "medium"), (FABLE, "low"), (FABLE, "low"), (FABLE, "low"), (SOL, "max")])
+        self.assertTrue(all(e["floor"] == 53.2 for e in self.log()))
+
     def test_personal_factors_do_not_jump_when_the_label_changes(self):
         owner = {(SOL, "xhigh"): {"standard": {"f": 1.1}, "hard": {"f": 0.9}},
                  (FABLE, "low"): {"standard": {"f": 0.9}, "hard": {"f": 1.1}}}
@@ -348,6 +361,16 @@ class PiRouter(unittest.TestCase):
         (self.agent / "model-scores.json").write_text(json.dumps(scores(one)))
         self.assertEqual(self.routes(rating={"score": 0.1}, random=0.9, requests=[{}]), [(SOL, "low")])
 
+    def test_a_b_assignments_are_task_specific_and_end_when_both_pairs_are_well_observed(self):
+        bucket = "engineering:hard"
+        updated = scores({(FABLE, effort): {bucket: {"f": 1, "n": 30}} for effort in ("low", "medium")})
+        out = self.run_router(chain=True, rating={"score": 2, "task": "engineering"}, requests=[
+            {"random": 0.9}, {"random": 0}, {"rating": {"task": "strategy"}}, {"scoresFile": updated, "mtime": 5000},
+        ])
+        self.assertEqual([r["thinking"] for r in out["routes"]], ["medium", "medium", "low", "low"])
+        self.assertEqual(out["routes"][2]["state"]["ab"], {bucket: f"anthropic/{FABLE}:medium", "strategy:hard": f"anthropic/{FABLE}:low"})
+        self.assertNotIn(bucket, out["routes"][3]["state"]["ab"])
+
     # --- outcomes ---
 
     def test_the_owner_s_next_message_is_logged_as_the_outcome_of_the_model_that_answered(self):
@@ -355,13 +378,26 @@ class PiRouter(unittest.TestCase):
             {"rating": {"score": 0.1}},
             {"rating": {"score": 1.0, "failed": 0.9, "done": 0.05, "shipped": 0.02}, "user": SECRET_TEXT},
             {"rating": {"score": 1.0, "done": 0.95, "shipped": 0.9}, "user": "マージして"}])
-        self.assertEqual(out["classified"][0]["questions"], ["level", "go"])  # nothing to judge before the first answer
-        self.assertEqual(out["classified"][1]["questions"], ["level", "go", "failed", "done", "shipped"])
+        self.assertEqual(out["classified"][0]["questions"], ["level", "task", "go"])  # one call, nothing to judge yet
+        self.assertEqual(out["classified"][1]["questions"], ["level", "task", "go", "failed", "done", "shipped"])
         outcomes = [e for e in self.log() if e.get("kind") == "outcome"]
         self.assertEqual([(e["model"], e["effort"], e["level"], e["failed"], e["done"], e["shipped"], e["ab"]) for e in outcomes],
                          [(f"openai/{SOL}", "low", "light", 0.9, 0.05, 0.02, True),
                           (f"openai/{SOL}", "high", "standard", 0, 0.95, 0.9, False)])
         self.assertNotIn(SECRET_TEXT, (self.agent / "jev-router.log.jsonl").read_text())
+
+    def test_task_follows_a_go_ahead_and_feedback_uses_the_previous_task(self):
+        self.run_router(chain=True, requests=[
+            {"rating": {"task": "engineering", "score": 2}},
+            {"rating": {"task": "routine", "score": 0.1, "go": 0.9, "done": 0.95}, "user": "進めて"},
+            {"rating": {"task": "research", "score": 2, "done": 0.9}},
+        ])
+        self.assertEqual([e.get("task") for e in self.log()], ["engineering"] * 4 + ["research"])
+        self.assertEqual([e["task"] for e in self.log() if e.get("kind") == "outcome"], ["engineering", "engineering"])
+        self.run_router(requests=[{"state": self.on(OPUS, "medium", task="engineering"), "rating": {"failed": 0.9},
+                                   "previous": {"model": {"provider": "openai", "id": SOL}, "thinkingLevel": "high"}}])
+        self.assertNotIn("kind", self.log()[-1])
+        self.assertEqual(len([e for e in self.log() if e.get("kind") == "outcome"]), 2)
 
     # --- go-aheads, names, no classifier ---
 
@@ -414,7 +450,7 @@ class PiRouter(unittest.TestCase):
                               requests=[{"user": "fableはmaxにする必要あるかな?", "state": self.on(SOL, "high")}])
         self.assertEqual((out["routes"][0]["id"], out["routes"][0]["thinking"]), (SOL, "high"))
         out = self.run_router(rating={"score": 1.0}, requests=[{"user": "状況は?"}])
-        self.assertEqual(out["classified"][0]["questions"], ["level", "go"])  # asked only with a name
+        self.assertEqual(out["classified"][0]["questions"], ["level", "task", "go"])  # asked only with a name
 
     def test_the_selector_low_stops_at_hard_and_max_leans_up(self):
         self.assertEqual(self.routes(rating={"score": 3.9}, requests=[{"level": "low"}]), [(FABLE, "low")])
@@ -763,6 +799,39 @@ class ModelRadar(unittest.TestCase):
         # A pair that always fails beside one that never does: both at the bound.
         far = radar.learn([outcome(SOL, "high", "standard", done=1.0)] * 20 + [outcome(OPUS, "medium", "standard", failed=1.0)] * 10)
         self.assertEqual((far[(SOL, "high")]["standard"]["f"], far[(OPUS, "medium")]["standard"]["f"]), (radar.F_MAX, radar.F_MIN))
+
+    def test_preferences_are_small_split_votes_and_do_not_count_as_outcomes(self):
+        radar = self.radar
+        case = {"task": "research", "level": "deep", "prefer": [f"{OPUS}:xhigh", f"{ASTRA}:high", f"{ASTRA}:high", "bad"]}
+        key = "research:deep"
+        priors = radar.learn([], [case])
+        for arm in ((OPUS, "xhigh"), (ASTRA, "high")):
+            self.assertEqual(priors[arm], {key: {"good": 0, "bad": 0, "n": 0, "votes": 0.5, "f": 1.005}})
+        self.assertEqual(radar.learn([], [case] * 200)[(OPUS, "xhigh")][key]["f"], 1.01)
+        self.assertEqual(radar.learn([], "bad file"), {})
+        snapshot = radar.compose(scores(), {}, priors)
+        self.assertIn("参考票", radar.report(snapshot, TIERS))
+        self.assertIn("市場調査", radar.report(snapshot, TIERS))
+
+    def test_outcomes_can_reverse_the_preference_and_are_compared_by_task(self):
+        radar = self.radar
+        case = {"task": "engineering", "level": "hard", "prefer": [f"{OPUS}:medium"]}
+        opus, sol = (OPUS, "medium"), (SOL, "high")
+        def events(task, pair, done, failed):
+            return [dict(outcome(*pair, "hard", done=done, failed=failed), task=task)] * 5
+        outcomes = (events("engineering", opus, 0.2, 0.8) + events("engineering", sol, 0.8, 0.2)
+                    + events("research", opus, 0.8, 0.2) + events("research", sol, 0.2, 0.8))
+        learned, base = radar.learn(outcomes, [case]), radar.learn(outcomes)
+        self.assertEqual(learned[opus]["hard"], base[opus]["hard"])
+        self.assertLess(learned[opus]["engineering:hard"]["f"], learned[sol]["engineering:hard"]["f"])
+        self.assertGreater(learned[opus]["research:hard"]["f"], learned[sol]["research:hard"]["f"])
+        self.assertEqual(learned[opus]["engineering:hard"]["n"], 5)
+        self.assertTrue(0 < learned[opus]["engineering:hard"]["f"] - base[opus]["engineering:hard"]["f"] < 0.01)
+
+    def test_the_seven_seed_cases_are_valid_and_make_seven_votes(self):
+        seed = ROOT / "home/dot_pi/agent/jev-router-preferences.json"
+        priors = self.radar.learn([], json.loads(seed.read_text()))
+        self.assertEqual(sum(g["votes"] for arm in priors.values() for g in arm.values()), 7)
 
     def test_the_benchmark_s_tasks_fail_as_given_and_pass_when_solved(self):
         tasks = {t["name"]: t for t in self.radar.tasks()}

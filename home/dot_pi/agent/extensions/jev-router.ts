@@ -1,64 +1,19 @@
 /**
- * jev-router — the virtual model `jev/auto`: for each message the owner writes it picks a model and an
- * effort among every Claude and GPT model Pi can call with a subscription.
- * Pi's own mechanism (docs/virtual-models.md, examples/extensions/jev-router.ts). Owner decisions,
- * 2026-11-15: Fable may be chosen without asking; the base is Opus 5.5 medium; Claude and GPT are treated
- * alike; the total score is intelligence^6 x cheapness^2 x speed^1; near ties are settled by silent A/B
- * tests judged by outcomes.
- *
- * 1. What the message needs. One call to the Jev classifier (TypeSafe) reads the message and the tail of
- *    the last answer:
- *      level   a score on five ordered levels: light (lookups, status), standard (ordinary work), hard (the
- *              approach is not obvious), deep (system-wide design, analysis) and critical (the highest
- *              stakes, going in circles). The score is continuous; the nearest level labels logs and outcomes.
- *      go      is the message only a go-ahead ("OK", "進めて", "反映して")? Then the work goes on where it
- *              is, at the level it had (critical goes one rung down: the decision is made). After a light
- *              exchange it is routed like any message.
- *      asked   only when the message names a model: does the owner ask for it, or is it the topic?
- *      failed, done, shipped   the outcome of the previous answer, see 5.
- * 2. The data. `model-radar` (systemd timer) writes ~/.pi/agent/model-scores.json: for each model and
- *    effort Artificial Analysis's Intelligence Index, cost per task and seconds per answer, the cost and
- *    seconds corrected by a benchmark run in Pi where one was needed, and the owner's factor per level.
- *    The floor interpolates between scores at the five level centers, from .chezmoidata/pi.yaml:
- *      light     the score of the light tier at its configured effort
- *      standard  the score of the default tier at its configured effort (the owner's base)
- *      hard      STEP more
- *      deep      more than the default model reaches at any effort
- *      critical  the best automatic score of the peak model
- *    `scarce` caps automatic effort (Fable: high). Only an effort explicitly named can exceed it.
- * 3. The choice. Among all models and efforts whose score reaches the floor, the highest
- *      (score x owner's factor)^6 / (cost^2 x seconds)          (weights from the tier file)
- *    A change of effort keeps the prompt cache; a change of model writes the whole conversation again
- *    (measured 2026-11-15: six changes of model read nothing from the cache, four changes of effort read
- *    all of it). So the model in use is left only when the other is SWITCH_MARGIN times better after the
- *    cost of writing the context there and back is added to its cost. A model whose context window is too
- *    small for the conversation is not a candidate (Pi would compact it).
- * 4. Silent A/B tests. Where the two best for a level are within AB_RATIO (what the owner's factor can
- *    turn around) and one of them has fewer than AB_ENOUGH judged answers, a session is given one of the
- *    two at random for that level, and keeps it. Nothing is announced.
- * 5. Outcomes. The owner's next message tells what the previous answer produced: `failed` (wrong, not
- *    working, redo), `done` (confirmed, accepted, built upon), `shipped` (merged, applied, published,
- *    adopted: a result in use). They are logged with the model, effort and level that answered, never with
- *    text. model-radar turns them into the owner's factor: results in use count double, failures count
- *    double against.
- * 6. A model the owner asks for by name (fable/ここぞ, opus, sol/gpt, haiku/軽量で) is used, and so is an
- *    effort written right after the name ("fable high", "Fable5.2medium"). Fable by name is at least deep.
- * 7. Quota. Every window this Pi's Anthropic subscription responses report counts: 5h and 7d for the account,
- *    7d_<x> for one model (Fable: 7d_oi). A window used ahead of its time makes what it holds dearer by
- *    (used / elapsed share)^2, up to PACE_MAX, so routing leans to the other provider before a cap. At 95% a
- *    model window leaves that model out, and the provider is left out while its subscription is used up: Claude at >=95% of either 5h/7d
- *    window as this Pi's own Anthropic subscription responses report it (never another CLI's cache), or an
- *    explicit subscription-cap error from either provider (for CAP_RETRY_MS: the error carries no reset).
- *    Missing headers or age do not end it: every high window must reset or report a newer low value. Only
- *    subscription models stand in; never a paid API key. With nothing left the request fails.
- * 8. No classifier (no key, timeout, error): the model and effort in use, or default; a name still decides.
- *    No score data: the level's own tier at its configured effort.
- *
- * Tool follow-ups and retries stay on the model that handled the turn (cache, thinking signatures). Only a
- * used-up subscription moves them: never an arbitrary failure, auth or safety stop, or cancellation.
- * Requests outside the loop (compaction) use default. The virtual thinking level is a bias: low stops at
- * hard, max adds MAX_SHIFT to the score. Decisions and outcomes go to ~/.pi/agent/jev-router.log.jsonl.
- * The TypeSafe key is read with op-agent only for a classifier call and never enters process.env.
+ * jev/auto routes each user turn to a physical model and effort (Pi docs/virtual-models.md).
+ * One Jev call rates continuous depth (0..4), task kind, go-aheads, model requests and previous outcomes.
+ * The minimum benchmark score interpolates between five anchors from .chezmoidata/pi.yaml. Low caps
+ * depth at hard; max adds MAX_SHIFT. Go-aheads normally inherit depth and task (critical drops to deep).
+ * model-radar updates scores, cost, time and bounded outcome factors. Task factors fall back to general
+ * ones and only rank eligible arms: (score × factor)^6 / (cost^2 × seconds), with configurable weights.
+ * A model switch must win by SWITCH_MARGIN after adding round-trip cache writes. Effort alone keeps
+ * the cache (measured 2026-11-15). Near ties get a silent A/B assignment per session, depth label and task.
+ * Logs contain routing metadata and outcomes, not text. The classifier key stays out of process.env.
+ * A named model and explicit effort take precedence when available. Fable is allowed without asking;
+ * `scarce` caps its automatic effort at high. With no classifier keep the current arm or use the default.
+ * Quota pacing uses only this Pi's observed Anthropic subscription windows. A live 95% window or an
+ * explicit subscription cap excludes its holder; no paid API fallback, probe or reset by cache age.
+ * Tool follow-ups and retries stay on the same arm except for subscription caps, never for auth, safety,
+ * cancellation or arbitrary failure. Direct requests use default unless its subscription is out.
  */
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { execFile } from "node:child_process";
@@ -105,7 +60,7 @@ type Data = Record<Tier, TierSpec> & { weights?: Partial<typeof WEIGHTS>; scarce
 type Arm = { key: string; provider: string; id: string; effort: string; score: number; cost: number; seconds: number;
   write: number; owner?: Record<string, { f?: number; n?: number }> };
 /** `ab`: the arm ("provider/id:effort") this session was given for a level. `detour`: a provider is left out. */
-type State = { model: string; effort: string; level?: Level; depth?: number; ab?: Record<string, string>; detour?: true };
+type State = { model: string; effort: string; level?: Level; depth?: number; task?: Task; ab?: Record<string, string>; detour?: true };
 const TIER_NAMES: Tier[] = ["default", "strong", "peak", "light"];
 /** The tier a level belongs to, where there is no score data. */
 const HOME: Record<Level, Tier> = { light: "light", standard: "default", hard: "default", deep: "peak", critical: "peak" };
@@ -123,6 +78,15 @@ const NAMED: [Tier, RegExp][] = [
 // An effort right after the name and its version: "fable high", "Fable5.2medium", "opus-5-5 xhigh".
 const EFFORT_AFTER = /^[\s\-_/:]*(?:\d+(?:[.-]\d+)*)?[\s\-_/:]*(low|medium|high|xhigh|max)(?![a-z])/i;
 
+const TASKS = {
+  routine: "Status, inventories, short lookups, or carrying out an already-understood decision",
+  engineering: "Implementing, designing, reviewing or diagnosing software or systems, beyond a routine lookup",
+  research: "Finding and comparing evidence about markets, buyers, competition or new business opportunities",
+  strategy: "Choosing where a business or product should bet, or designing how a business operation will run",
+  other: "Other work, or no clear main task",
+} as const;
+type Task = Exclude<keyof typeof TASKS, "other">;
+const bucket = (level: Level, task?: Task) => task ? `${task}:${level}` : level;
 const WHO = "A solo founder-engineer writes `owner_message` to a coding and thinking agent. ";
 const GO_AHEAD = "A short go-ahead, approval, pick among offered options, or acknowledgement (for example OK, yes, A で, " +
   "進めて, 反映して, いいね, ありがとう) that continues or closes the work already under way";
@@ -213,7 +177,7 @@ function resolveTypesafeKey(): Promise<string | undefined> {
 }
 
 type Outcome = { failed: number; done: number; shipped: number };
-type Rating = { score: number; go: number; asked: number; outcome?: Outcome; ms: number } | { why: string };
+type Rating = { score: number; task?: Task; go: number; asked: number; outcome?: Outcome; ms: number } | { why: string };
 
 /** The classifier's answers, or why there are none. Never throws and never waits past the timeout. */
 async function rate(ctx: any, userText: string, assistantText: string, withName: boolean, withOutcome: boolean,
@@ -237,6 +201,7 @@ async function rate(ctx: any, userText: string, assistantText: string, withName:
         "Judge the thinking the answer needs, not the length of the message.",
       criteria: LEVEL_CRITERIA,
     },
+    task: { type: "choice", instructions: WHO + "What is the main job in `owner_message`, not how hard is it?", criteria: TASKS },
     go: {
       type: "bool",
       instructions: WHO + "Is `owner_message` only a go-ahead for the work already under way?",
@@ -305,7 +270,10 @@ async function rate(ctx: any, userText: string, assistantText: string, withName:
     const p = (k: string) => (a[k]?.type === "bool" && typeof a[k].probability === "number" ? a[k].probability : undefined);
     const [failed, done, shipped] = [p("failed"), p("done"), p("shipped")];
     const outcome = failed !== undefined && done !== undefined && shipped !== undefined ? { failed, done, shipped } : undefined;
-    return { score: a.level.score, go: a.go.probability, asked, outcome, ms: Date.now() - started };
+    const k = a.task?.choice;
+    const task = a.task?.type === "choice" && typeof k === "string" && k !== "other" && Object.hasOwn(TASKS, k)
+      && (a.task.probabilities?.[k] ?? 0) >= 0.6 ? k as Task : undefined;
+    return { score: a.level.score, task, go: a.go.probability, asked, outcome, ms: Date.now() - started };
   } catch {
     return { why: controller.signal.aborted ? "classifier timed out or was canceled" : "classifier unavailable" };
   } finally {
@@ -354,10 +322,13 @@ export function need(points: readonly number[], depth: number): number | undefin
 }
 
 /** The total score: (score x owner's factor)^6 / (cost^2 x seconds). `extra`: USD added to the cost. */
-function total(data: Data, a: Arm, depth: number, extra = 0): number {
+function total(data: Data, a: Arm, depth: number, task?: Task, extra = 0): number {
   const w = { ...WEIGHTS, ...data.weights };
-  const factor = (i: number) => { const f = a.owner?.[LEVELS[i]]?.f; return finite(f) && f > 0 ? f : 1; };
-  // Outcomes are still learned by level. Interpolate their factors so a label change cannot jump the ranking.
+  const factor = (i: number) => {
+    const level = LEVELS[i], f = a.owner?.[bucket(level, task)]?.f ?? a.owner?.[level]?.f;
+    return finite(f) && f > 0 ? f : 1;
+  };
+  // Interpolate factors at the anchors, so a label change cannot jump the ranking.
   const lo = Math.floor(depth), f = lerp(factor(lo), factor(Math.ceil(depth)), depth - lo);
   return (a.score * f) ** w.intelligence / ((a.cost + extra) ** w.cost * a.seconds ** w.speed);
 }
@@ -505,7 +476,8 @@ class Quota {
 }
 
 /** `room`: the share of a context window the conversation may fill (computed once per decision). */
-type Env = { ctx: any; arms: Arm[]; floors: number[]; tokens: number; out: Set<string>; spent: Record<string, string>; why: string[]; room?: number };
+type Env = { ctx: any; arms: Arm[]; floors: number[]; tokens: number; out: Set<string>; spent: Record<string, string>;
+  why: string[]; room?: number; task?: Task };
 type Choice = { key: string; effort: string; ab?: [string, string]; assigned?: string };
 
 export default function (pi: ExtensionAPI) {
@@ -559,7 +531,7 @@ export default function (pi: ExtensionAPI) {
     for (const [model, window] of Object.entries(spent)) why.push(`${model} ${window}`);
     const raw = loadArms();
     const arms = raw.filter((a) => capArm(data, a)).map((a) => ({ ...a, cost: a.cost * quota.pace(a.provider, a.id) }));
-    return { ctx, arms, floors: anchors(data, raw), tokens: finite(tokens) ? tokens : 0, out, spent, why };
+    return { ctx, arms, floors: anchors(data, raw), tokens: finite(tokens) ? tokens : 0, out, spent, why, task: state?.task };
   };
 
   /** Never a paid API key in place of a subscription: other providers than the default's only with one. */
@@ -597,29 +569,24 @@ export default function (pi: ExtensionAPI) {
     (!b || a.score > b.score || (a.score === b.score && t(a) > t(b))) ? a : b, undefined);
   const rankArms = (pool: Arm[], floor: number, t: (a: Arm) => number) => pool.filter((a) => a.score >= floor).sort((a, b) => t(b) - t(a));
 
-  /** Choose at a continuous depth; A/B assignments belong to the nearest label. */
   const choose = (e: Env, depth: number, current?: string, old?: State, rising = false): Choice => {
     const pool = e.arms.filter((a) => eligible(e, a));
-    const level = levelOf(depth), floor = need(e.floors, depth);
+    const level = levelOf(depth), group = bucket(level, e.task), floor = need(e.floors, depth);
     if (!pool.length || floor === undefined) return byTier(e, level, current);
-    const t = (a: Arm, extra = 0) => total(data, a, depth, extra);
+    const t = (a: Arm, extra = 0) => total(data, a, depth, e.task, extra);
     // On a harder user request, do not trade down in benchmark quality while the current arm is still available.
     const previous = rising && old ? pool.find((a) => a.key === old.model && a.effort === old.effort) : undefined;
-    const ok = rankArms(pool, Math.max(floor, previous?.score ?? floor), t), assigned = old?.ab?.[level];
+    const ok = rankArms(pool, Math.max(floor, previous?.score ?? floor), t);
     if (!ok.length) { // nothing reaches the level: the best score there is
       const best = bestScore(pool, t)!;
       return { key: best.key, effort: best.effort };
     }
-    let pick = ok[0];
-    let ab: [string, string] | undefined;
-    const mine = assigned ? ok.find((a) => armId(a) === assigned) : undefined;
-    const judged = (a: Arm) => a.owner?.[level]?.n ?? 0;
-    if (mine) pick = mine;
-    else if (ok[1] && t(ok[1]) * AB_RATIO >= t(ok[0]) && Math.min(judged(ok[0]), judged(ok[1])) < AB_ENOUGH) {
-      ab = [armId(ok[0]), armId(ok[1])];
-      pick = ok[Math.random() < 0.5 ? 0 : 1];
-    }
-    const given = mine || ab ? armId(pick) : undefined;
+    const judged = (a: Arm) => a.owner?.[group]?.n ?? 0;
+    const testing = ok[1] && t(ok[1]) * AB_RATIO >= t(ok[0]) && Math.min(judged(ok[0]), judged(ok[1])) < AB_ENOUGH;
+    const mine = testing ? ok.slice(0, 2).find((a) => armId(a) === old?.ab?.[group]) : undefined;
+    const ab: [string, string] | undefined = testing && !mine ? [armId(ok[0]), armId(ok[1])] : undefined;
+    let pick = mine ?? ok[ab && Math.random() >= 0.5 ? 1 : 0];
+    const given = testing ? armId(pick) : undefined;
     const stay = current && pick.key !== current ? ok.find((a) => a.key === current) : undefined; // its best effort: ok is sorted
     // Leaving a model writes the conversation to the other's cache, and again on the way back.
     if (stay && !(t(pick, (e.tokens / 1e6) * (pick.write + stay.write)) > SWITCH_MARGIN * t(stay))) pick = stay;
@@ -627,7 +594,7 @@ export default function (pi: ExtensionAPI) {
   };
 
   const canon = (s: State | undefined) => (s ? JSON.stringify([s.model, s.effort, s.level ?? null,
-    s.depth ?? null, Object.entries(s.ab ?? {}).sort(), s.detour ?? null]) : "");
+    s.depth ?? null, s.task ?? null, Object.entries(s.ab ?? {}).sort(), s.detour ?? null]) : "");
   const short = (k: string) => k.slice(k.indexOf("/") + 1).replace(/^claude-/, "");
 
   function finish(request: any, ctx: any, e: Env, c: Choice, depth: number | undefined, source: string,
@@ -635,10 +602,12 @@ export default function (pi: ExtensionAPI) {
     const m = find(ctx, c.key);
     if (!m) throw new Error(`jev/auto: ${c.key} is not available`);
     const old = norm(request.state), level = depth === undefined ? undefined : levelOf(depth);
-    const ab = c.assigned && level ? { ...old?.ab, [level]: c.assigned } : old?.ab;
+    const ab = { ...old?.ab }, group = level && bucket(level, e.task);
+    if (group && c.assigned) ab[group] = c.assigned;
+    else if (group && source === "classifier") delete ab[group]; // a completed or no longer close test
     const state: State = { model: c.key, effort: c.effort, ...(level ? { level, ...(depth !== rank(level) ? { depth } : {}) } : {}),
-      ...(ab && Object.keys(ab).length ? { ab } : {}), ...(e.out.size ? { detour: true as const } : {}) };
-    log({ model: c.key, effort: c.effort, level: level ?? null, from: old?.model ?? null, source, ...extra,
+      ...(e.task ? { task: e.task } : {}), ...(Object.keys(ab).length ? { ab } : {}), ...(e.out.size ? { detour: true as const } : {}) };
+    log({ model: c.key, effort: c.effort, level: level ?? null, task: e.task, from: old?.model ?? null, source, ...extra,
       floor: depth === undefined ? undefined : need(e.floors, depth),
       selector: request.thinkingLevel, reason: request.reason, ...(e.tokens ? { tokens: e.tokens } : {}),
       ...(c.ab ? { ab: c.ab } : {}), ...(e.why.length ? { quota: e.why } : {}),
@@ -698,12 +667,15 @@ export default function (pi: ExtensionAPI) {
       const selector = request.thinkingLevel;
       const userText = lastText(request.messages, "user");
       const name = named(userText);
-      const answered = old?.level ? old : undefined; // the answer before this message was routed here
-      const r = await rate(ctx, userText, lastText(request.messages, "assistant"), Boolean(name), Boolean(answered), request.signal);
-      if (!("why" in r) && r.outcome && answered) {
-        log({ kind: "outcome", model: answered.model, effort: answered.effort, level: answered.level, ...r.outcome,
-          ab: answered.ab?.[answered.level!] === armId({ key: answered.model, effort: answered.effort }) });
+      const tail = lastText(request.messages, "assistant"), previous = request.previous;
+      const answered = tail && old?.level && previous?.model && key(previous.model) === old.model
+        && previous.thinkingLevel === old.effort ? old : undefined;
+      const r = await rate(ctx, userText, tail, Boolean(name), Boolean(answered), request.signal);
+      if (!("why" in r) && r.outcome && answered?.level) {
+        log({ kind: "outcome", model: answered.model, effort: answered.effort, level: answered.level, task: answered.task,
+          ...r.outcome, ab: answered.ab?.[bucket(answered.level, answered.task)] === armId({ key: answered.model, effort: answered.effort }) });
       }
+      if (!("why" in r)) e.task = r.task;
 
       const usable = (k: string) => eligible(e, { key: k, provider: k.slice(0, k.indexOf("/")) });
       const own = (k: string) => e.arms.filter((a) => a.key === k);
@@ -715,7 +687,7 @@ export default function (pi: ExtensionAPI) {
         depth = name.tier === "peak" ? (s === undefined ? 4 : Math.max(s, 3)) : name.tier === "default" ? Math.min(s ?? 1, 2)
           : name.tier === "light" ? 0 : s;
         if (depth !== undefined && s !== undefined && selector === "low") depth = Math.min(depth, 2);
-        const t = (a: Arm) => total(data, a, depth ?? 1);
+        const t = (a: Arm) => total(data, a, depth ?? 1, e.task);
         const floor = depth === undefined ? undefined : need(e.floors, depth), arms = own(k);
         const effort = name.effort ?? (floor === undefined ? undefined : (rankArms(arms, floor, t)[0] ?? bestScore(arms, t))?.effort);
         c = usable(k) ? { key: k, effort: effort ?? capEffort(data, m.id, m.thinking) } : choose(e, depth ?? 1, undefined, old);
@@ -733,8 +705,9 @@ export default function (pi: ExtensionAPI) {
       } else if (r.go >= GO_MIN && current && old?.level && old.level !== "light") {
         // Critical drops to deep (the decision is made); otherwise a go-ahead inherits the exact depth.
         depth = Math.min(depthBefore!, selector === "low" ? 2 : old.level === "critical" ? 3 : 4);
+        e.task = old.task;
         const d = depth, floor = need(e.floors, d), arms = own(current);
-        const here = rankArms(arms, floor ?? Infinity, (a) => total(data, a, d))[0];
+        const here = rankArms(arms, floor ?? Infinity, (a) => total(data, a, d, e.task))[0];
         c = usable(current) && (here || !arms.length) ? { key: current, effort: here?.effort ?? capEffort(data, current.split("/")[1], old.effort) }
           : choose(e, depth, current, old);
         source = "go-ahead";

@@ -1,36 +1,15 @@
 #!/usr/bin/env python3
-"""model-radar — the data jev/auto chooses by: every Claude and GPT model and effort, measured and judged.
+"""model-radar — data and outcome learning for jev/auto.
 
-  model-radar tick              what the hourly timer runs: fetch (once a day), bench (what is missing), learn, report
-  model-radar update [--open]   fetch Artificial Analysis now, then learn and report
-  model-radar bench [--pair provider/id:effort ...] [--runs N]   run the Pi benchmark for the pairs that need it
-  model-radar learn             recompute the owner's factors from the outcomes jev-router logged
-  model-radar report [--open]   rewrite the report
-  model-radar show              print the file the router reads
+  tick    hourly: fetch Artificial Analysis if stale, learn, and measure missing close races in Pi
+  update  fetch now; bench [--pair provider/id:effort ...] [--runs N] measures chosen pairs
+  learn   recompute from local data only; report rewrites the report; show prints model-scores.json
 
-~/.pi/agent/model-scores.json (read by jev-router.ts on the next message) holds, per Pi model id and effort:
-  score     Artificial Analysis's Intelligence Index
-  cost      USD per task and  seconds  per answer: AA's, corrected by the Pi benchmark where it was run
-  owner     per level, the owner's factor f (0.9..1.1) and n, the judged answers behind it
-  excluded  the pair failed most of the Pi benchmark
-The router ranks (score x f)^6 / (cost^2 x seconds) among the pairs that reach a level's score (weights and
-tiers: ~/.pi/agent/model-tiers.json). This file mirrors that rule for the report and to decide what to measure.
-
-Pi benchmark (bench): AA measures models on its own harness. Where the ranking is close and more than one model
-is in the running, the same small tasks are run in Pi (`pi -p`, real tools, a throwaway directory) for each pair:
-seconds, cost and pass or fail. Costs and seconds of benched pairs replace AA's, scaled so that their geometric
-mean ratio to AA's is 1 (pairs without a run stay comparable). A pair is run once per version of the tasks and
-again after BENCH_MAX_AGE_DAYS. Claude pairs wait while Claude's quota is over BENCH_QUOTA_MAX.
-
-The owner's factor (learn): jev-router logs, for each answer, what the owner's next message said about it:
-failed, done, shipped (probabilities, never text). Per level, good = max(done, shipped) + shipped (a result put
-to use counts double), bad = 2 x failed. With q0 the level's share of good over all pairs,
-  q = (good + PRIOR x q0) / (good + bad + PRIOR),   f = 1 + SENSITIVITY x (q - q0), kept within F_MIN..F_MAX.
-PRIOR = 20: about twenty judged answers move a pair half-way to its own rate. The range 0.9..1.1 changes the
-total by up to (1.1/0.9)^6 = 3.3, which is also where the router runs its silent A/B tests.
-
-Needs ARTIFICIAL_ANALYSIS_API_KEY for a fetch (free tier): op-agent run --env-file ~/.config/agents/model-radar.env
--- model-radar tick. The key is not passed on to the benchmark's Pi. Nothing else is sent anywhere.
+model-scores.json holds benchmark score, cost, time and bounded outcome factors per model and effort.
+Pi benchmarks correct cost and time on the AA scale and exclude pairs that fail most tasks.
+Owner feedback contributes a small, decaying prior, never an outcome or a benchmark pass.
+Fetch uses the AA free tier via `op-agent run --env-file ~/.config/agents/model-radar.env -- model-radar tick`.
+The key is not passed to the benchmark's Pi. Learning reads only local routing metadata, never chat text.
 """
 import argparse
 import datetime
@@ -52,6 +31,7 @@ AGENT = os.environ.get("PI_CODING_AGENT_DIR") or os.path.join(HOME, ".pi/agent")
 SCORES = os.path.join(AGENT, "model-scores.json")
 TIERS = os.path.join(AGENT, "model-tiers.json")
 ROUTER_LOG = os.path.join(AGENT, "jev-router.log.jsonl")
+PREFERENCES = os.path.join(AGENT, "jev-router-preferences.json")
 QUOTA = os.path.join(AGENT, "jev-claude-quota.json")
 STATE = os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.join(HOME, ".local/state"), "model-radar")
 AA_FILE = os.path.join(STATE, "aa.json")
@@ -62,6 +42,7 @@ AA_MAX_AGE_H = 20
 EFFORTS = ["low", "medium", "high", "xhigh", "max"]
 LEVELS = ["light", "standard", "hard", "deep", "critical"]
 LEVEL_JA = {"light": "軽い", "standard": "普通", "hard": "難しめ", "deep": "深い", "critical": "最重要"}
+TASK_JA = {"routine": "定型", "engineering": "実装・診断", "research": "市場調査", "strategy": "事業判断・運用設計"}
 # The same constants as jev-router.ts.
 STEP = 5
 WEIGHTS = {"intelligence": 6, "cost": 2, "speed": 1}
@@ -70,6 +51,7 @@ AB_RATIO = (F_MAX / F_MIN) ** 6
 AB_ENOUGH = 30
 PRIOR = 20
 SENSITIVITY = 0.5
+PREFERENCE_MAX = 0.01  # one full vote moves the score factor by at most one percentage point
 BENCH_VERSION = 1
 BENCH_RATIO = 10          # pairs within this ratio of a level's best total are measured
 BENCH_PER_LEVEL = 4
@@ -184,7 +166,6 @@ def write_json(path, data):
     os.replace(tmp, path)
 
 
-
 def load(path, default=None):
     try:
         with open(path) as f:
@@ -207,32 +188,58 @@ def lines(path):
 
 # --- the owner's factor -----------------------------------------------------------
 
-def learn(events):
-    """{(model id, effort): {level: {"f", "n", "good", "bad"}}} from the router's outcome events."""
+def learn(events, preferences=()):
+    """Per arm and depth, plus task:depth when known. Sparse task estimates shrink to the general factor."""
     sums = {}
+
+    def tally(level, task, arm):
+        return sums.setdefault((level, task), {}).setdefault(arm, {"good": 0., "bad": 0., "n": 0, "votes": 0.})
+
     for e in events:
-        if e.get("kind") != "outcome" or e.get("level") not in LEVELS:
+        if not isinstance(e, dict) or e.get("kind") != "outcome" or e.get("level") not in LEVELS:
             continue
         try:
             failed, done, shipped = float(e["failed"]), float(e["done"]), float(e["shipped"])
         except (KeyError, TypeError, ValueError):
             continue
-        arm = (str(e.get("model", "")).split("/")[-1], e.get("effort"))
-        s = sums.setdefault(e["level"], {}).setdefault(arm, {"good": 0.0, "bad": 0.0, "n": 0})
-        s["good"] += max(done, shipped) + shipped
-        s["bad"] += 2 * failed
-        s["n"] += max(failed, done, shipped) >= 0.5  # an answer the owner's message said something about
+        model, effort = str(e.get("model", "")).rsplit("/", 1)[-1], e.get("effort")
+        if not model or effort not in EFFORTS or not all(0 <= p <= 1 for p in (failed, done, shipped)):
+            continue
+        judged, task = max(failed, done, shipped) >= 0.5, e.get("task")
+        for k in ("", task) if judged and task in tuple(TASK_JA) else ("",):
+            s = tally(e["level"], k, (model, effort))
+            s["good"] += max(done, shipped) + shipped
+            s["bad"] += 2 * failed
+            s["n"] += judged
+
+    for case in preferences if isinstance(preferences, (list, tuple)) else ():
+        if not isinstance(case, dict) or case.get("task") not in tuple(TASK_JA) or case.get("level") not in LEVELS:
+            continue
+        choices = case.get("prefer")
+        if not isinstance(choices, list):
+            continue
+        picks = {tuple(s.rsplit(":", 1)) for s in choices if isinstance(s, str) and ":" in s}
+        picks = {(model, effort) for model, effort in picks if model and effort in EFFORTS}
+        for arm in picks:
+            tally(case["level"], case["task"], arm)["votes"] += 1 / len(picks)
+
     out = {}
-    for level, arms in sums.items():
+    for level, task in sorted(sums, key=lambda k: k[1]):  # general factors first
+        arms = sums[level, task]
         good = sum(a["good"] for a in arms.values())
         weight = good + sum(a["bad"] for a in arms.values())
-        if weight < 5:  # too little to tell a rate
+        if not task and weight < 5:
             continue
-        q0 = good / weight
+        comparable = weight >= 5 and (not task or sum(a["n"] > 0 for a in arms.values()) >= 2)
         for arm, a in arms.items():
-            q = (a["good"] + PRIOR * q0) / (a["good"] + a["bad"] + PRIOR)
-            f = min(F_MAX, max(F_MIN, 1 + SENSITIVITY * (q - q0)))
-            out.setdefault(arm, {})[level] = {"f": round(f, 4), "n": int(a["n"]), "good": round(a["good"], 2), "bad": round(a["bad"], 2)}
+            groups = out.setdefault(arm, {})
+            f = groups.get(level, {}).get("f", 1.)
+            if comparable:  # blend the task's relative result with its general prior
+                mass = a["good"] + a["bad"]
+                f = 1 + ((f - 1) * PRIOR + SENSITIVITY * (a["good"] - mass * good / weight)) / (PRIOR + mass)
+            f += PREFERENCE_MAX * min(a["votes"], 1) * PRIOR / (PRIOR + weight)
+            groups[f"{task}:{level}" if task else level] = {**{k: round(v, 3) for k, v in a.items()},
+                                                          "f": round(min(F_MAX, max(F_MIN, f)), 4)}
     return out
 
 
@@ -700,15 +707,17 @@ def report(scores, tiers):
             listing.append(f'<tr class="{"pickrow" if use else ("dim" if e.get("excluded") else "")}"><td>{html.escape(m["name"])}</td><td>{effort}</td>'
                            f'<td>{e["score"]:g}</td><td>{money(e.get("aa_cost", e.get("cost")))}</td><td>{secs(e.get("aa_seconds", e.get("seconds")))}</td>'
                            f'<td>{pi_run}</td><td>{ {True: "○", False: "×", None: "?"}[m.get("in_pi")] }</td><td>{state}</td></tr>')
-            for lv, o in (e.get("owner") or {}).items():
-                judged.append((LEVELS.index(lv), f"<tr><td>{LEVEL_JA[lv]}</td><td>{html.escape(m['name'])} {effort}</td><td>{o['n']}</td>"
-                               f"<td>{o['good']:g}</td><td>{o['bad']:g}</td><td>{o['f']:.3f}</td></tr>"))
+            for group, o in (e.get("owner") or {}).items():
+                task, _, lv = group.rpartition(":")
+                judged.append((task, LEVELS.index(lv), f"<tr><td>{TASK_JA.get(task, '共通')}</td><td>{LEVEL_JA[lv]}</td>"
+                               f"<td>{html.escape(m['name'])} {effort}</td><td>{o['n']}</td><td>{o['good']:g}</td>"
+                               f"<td>{o['bad']:g}</td><td>{o.get('votes', 0):g}</td><td>{o['f']:.3f}</td></tr>"))
     w = {**WEIGHTS, **(tiers.get("weights") or {})}
     tier_line = " / ".join(f"{k}: {html.escape(tiers[k]['id'])} {tiers[k]['thinking']}" for k in ("default", "peak", "light", "strong"))
     scale = scores.get("bench_scale")
     spare = (tiers.get("scarce") or {}).get(tiers["peak"]["id"]) or {}
-    judged_html = ("<table><tr><th>段階</th><th>モデル</th><th>判定した回答</th><th>成果</th><th>失敗</th><th>係数</th></tr>"
-                   + "".join(r for _, r in sorted(judged)) + "</table>") if judged else "<p class=dim>まだ判定がありません。jev/auto で使ううちに溜まります。</p>"
+    judged_html = ("<table><tr><th>用途</th><th>段階</th><th>モデル</th><th>判定した回答</th><th>成果</th><th>失敗</th><th>参考票</th><th>係数</th></tr>"
+                   + "".join(r for _, _, r in sorted(judged)) + "</table>") if judged else "<p class=dim>まだ判定がありません。jev/auto で使ううちに溜まります。</p>"
     return f"""<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>model-radar — jev/auto の選び方</title>
 <style>
@@ -727,7 +736,7 @@ svg{{width:100%;height:auto}} .grid{{stroke:#262626}} .ax{{fill:#888;font-size:1
 <div class=dim>{html.escape(scores["source"])} ・ 取得 {html.escape(scores["fetched_at"])} ・ 段: {tier_line}</div>
 
 <h2>5 つの基準点で jev/auto が使うもの</h2>
-<p>実際の基準は、分類器の点数 (0〜4) に応じて表の基準の間を線形補間します。その基準に届く Claude と GPT の全モデル・全 effort のうち、総合点 = (点数 × あなたの係数)<sup>{w["intelligence"]:g}</sup> ÷ (コスト<sup>{w["cost"]:g}</sup> × 時間<sup>{w["speed"]:g}</sup>) がいちばん高いものを使います。会話の途中では、モデルを変えるとキャッシュを書き直すので、行きと帰りの書き直し費用を足しても 2 倍以上よいときだけ変えます。総合点が {AB_RATIO:.1f} 倍以内で並ぶ 2 つは、セッションごとにどちらかを黙って割り当てて成果で比べます。表は会話の最初の選択です。</p>
+<p>実際の基準は、分類器の点数 (0〜4) に応じて表の基準の間を線形補間します。その基準に届く Claude と GPT の全モデル・全 effort のうち、総合点 = (点数 × あなたの係数)<sup>{w["intelligence"]:g}</sup> ÷ (コスト<sup>{w["cost"]:g}</sup> × 時間<sup>{w["speed"]:g}</sup>) がいちばん高いものを使います。会話の途中では、モデルを変えるとキャッシュを書き直すので、行きと帰りの書き直し費用を足しても 2 倍以上よいときだけ変えます。総合点が {AB_RATIO:.1f} 倍以内で並ぶ 2 つは、セッションごとにどちらかを黙って割り当てて成果で比べます。表は用途が不明な新規会話の基準です。実際の利用枠は表に反映しません。</p>
 <div class=scroll><table><tr><th>段階</th><th>必要な点数</th><th>jev/auto</th><th>点数</th><th>$/タスク</th><th>時間</th><th>総合点</th><th>次点</th></tr>
 {"".join(rows)}</table></div>
 
@@ -740,7 +749,7 @@ svg{{width:100%;height:auto}} .grid{{stroke:#262626}} .ax{{fill:#888;font-size:1
 {panels(scores, chart_picks, needs)}
 
 <h2>あなたの成果スコア</h2>
-<p>jev/auto の回答の次にあなたが書いたことを、分類器が「失敗した」「結果を認めた」「実際に使った (マージ・反映・公開・採用)」で判定します (本文は残しません)。実際に使った結果は 2 倍、失敗は 2 倍の重さで数え、段階ごとの平均との差から係数 ({F_MIN}〜{F_MAX}) を作って点数に掛けます。</p>
+<p>次の発言から採用・確認・失敗を判定します。採用と失敗は 2 倍に数えます。用途別に比較できる成果が少ない間は共通の係数を使います。答え合わせの参考票は成果に数えず、係数を最大 +{PREFERENCE_MAX:g} だけ上げます。同じ用途の成果が増えると参考票の影響は小さくなります。</p>
 {judged_html}
 
 <h2>一覧</h2>
@@ -759,7 +768,7 @@ svg{{width:100%;height:auto}} .grid{{stroke:#262626}} .ax{{fill:#888;font-size:1
 
 
 def write_scores_and_report(aa, tiers, open_it=False):
-    owner = learn(lines(ROUTER_LOG))
+    owner = learn(lines(ROUTER_LOG), load(PREFERENCES))
     scores = compose(aa, bench_stats(lines(BENCH_FILE)), owner)
     write_json(SCORES, scores)
     if tiers:

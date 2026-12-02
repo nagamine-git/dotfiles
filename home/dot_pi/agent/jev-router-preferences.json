@@ -1,0 +1,9 @@
+[
+  {"task": "routine", "level": "light", "prefer": ["gpt-6.2-sol:medium"]},
+  {"task": "routine", "level": "standard", "prefer": ["gpt-6.1-terra:medium"]},
+  {"task": "engineering", "level": "hard", "prefer": ["claude-opus-5-5:medium"]},
+  {"task": "strategy", "level": "deep", "prefer": ["gpt-6.2-astra:high", "claude-fable-5-2:high"]},
+  {"task": "strategy", "level": "deep", "prefer": ["gpt-6.2-sol:xhigh", "claude-opus-5-5:high"]},
+  {"task": "research", "level": "deep", "prefer": ["claude-opus-5-5:xhigh"]},
+  {"task": "strategy", "level": "deep", "prefer": ["claude-fable-5-2:high", "gpt-6.2-astra:xhigh"]}
+]
