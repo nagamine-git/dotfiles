@@ -1,71 +1,6 @@
 {
-  "last_run": "2026-12-01",
+  "last_run": "2026-12-03",
   "seen": [
-    {
-      "tool": "Hyprland/niri/sway/river WM動向",
-      "decided_at": "2026-11-14",
-      "decision": "⌀ [推定] 11月固有の発表・方向転換なし、散発的な個人の声のみ"
-    },
-    {
-      "tool": "自宅サーバー/監視/バックアップ/電源/ストレージ/ネットワーク",
-      "decided_at": "2026-11-14",
-      "decision": "⌀ [不明] Beszel/HomeButler等既出・類似ツールの範囲内、11月固有の新着なし"
-    },
-    {
-      "tool": "Claude Code v2.1.325 最新版確認",
-      "decided_at": "2026-11-15",
-      "decision": "⌀ [確認済] 公式CHANGELOG.md(raw)を文字位置0〜100000まで直接確認、11/14判定から新規リリースなし"
-    },
-    {
-      "tool": "Hyprland v0.57.2/Ghostty v1.4.0/niri v26.04/helix 25.07.1/jj v0.47.1/zellij v0.46.0/lazygit v0.66.3/chezmoi v2.74.1/blink.cmp v1.10.2/Tailscale v1.104.7 最新版確認",
-      "decided_at": "2026-11-15",
-      "decision": "⌀ [確認済] git ls-remote --tags直接確認、いずれも変化なし"
-    },
-    {
-      "tool": "freee-mcp v0.38.0 最新版確認",
-      "decided_at": "2026-11-15",
-      "decision": "⌀ [確認済] git ls-remote --tags直接確認、変化なし"
-    },
-    {
-      "tool": "CachyOS 11月リリース",
-      "decided_at": "2026-11-15",
-      "decision": "⌀ [確認済] 上流Arch Linuxは2026.11.01 ISO(kernel 7.2.11)リリース済みだがCachyOS固有の11月版発表は未確認、直近は依然8月版"
-    },
-    {
-      "tool": "ROCm CachyOSリポジトリ反映状況",
-      "decided_at": "2026-11-15",
-      "decision": "⌀ [不明] WebSearchでも11月固有の反映情報見つからず、前回判定維持"
-    },
-    {
-      "tool": "freee/マネーフォワード/弥生 AI機能動向",
-      "decided_at": "2026-11-15",
-      "decision": "⌀ [確認済] 11月固有の新規発表確認できず、既出動向から変化なし"
-    },
-    {
-      "tool": "一人社長/一人法人向けバックオフィスAI SaaS",
-      "decided_at": "2026-11-15",
-      "decision": "⌀ [確認済] 11月固有の新サービス発表は確認できず、既出(プエンテ「A子さん」・MF AI Cowork等)の範囲内"
-    },
-    {
-      "tool": "Codex CLI/Antigravity CLI/Cursor",
-      "decided_at": "2026-11-15",
-      "decision": "⌀ [不明] いずれも11/10〜11判定から進行なし。本環境は未使用のため導入動機なし"
-    },
-    {
-      "tool": "新規MCPサーバー調査",
-      "decided_at": "2026-11-15",
-      "decision": "⌀ [推定] Atlassian MCP v2(11/5)等の言及はあるが本環境の既存MCP構成に直撃する実用サーバーは確認できず"
-    },
-    {
-      "tool": "nvim補完/LSP動向(blink.cmp/nvim-lspconfig等)",
-      "decided_at": "2026-11-15",
-      "decision": "⌀ [推定] 11月固有の新規リリース確認できず、Neovim 0.12(3月)以降の大きな動きなし"
-    },
-    {
-      "tool": "自宅サーバー/監視/バックアップ/電源/ストレージ/ネットワーク",
-      "decided_at": "2026-11-15",
-      "decision": "⌀ [確認済] Beszel/HomeButler等既出・類似ツールの範囲内、11月固有の新着なし"
-    },
     {
       "tool": "Claude Code v2.1.326 (Code Modeをagent teamsで有効化可能に・OTEL_RESOURCE_INCLUDE_HOST追加・Bashパーミッションチェック/macOS・Linux・WSLのサンドボックス保護強化・auto mode一部シェルコマンド停止化・PowerShell確認対象拡大)",
       "decided_at": "2026-11-16",
@@ -1000,6 +935,71 @@
       "tool": "Hyprland/niri/sway/river WM動向",
       "decided_at": "2026-12-01",
       "decision": "⌀ [確認済] 11月下旬〜12月固有の発表・方向転換なし"
+    },
+    {
+      "tool": "Claude Code v2.1.334 → v2.1.336 (git status時のサブエージェント起動遅延改善・WebFetch 30秒タイムアウト化・MCP OAuth過剰更新修正・auto mode確認対象コマンド増加等)",
+      "decided_at": "2026-12-03",
+      "decision": "★★★ [確認済] 公式CHANGELOG.md直接確認(WebFetch)。本radar自身のクラウドスケジュールタスク運用・WebFetch多用・多重サブエージェント構成に直撃する修正シリーズの最新版。自動適用で対応不要だが(d)auto mode確認対象増加は要観察"
+    },
+    {
+      "tool": "並列サブエージェント/タスク委譲の効果に関する実証研究(arXiv 2611.33893 \"When Are Parallel Subagents Effective for Coding?\"・2611.16526 \"Lost in Delegation\")",
+      "decided_at": "2026-12-03",
+      "decision": "A(初回のF節評価) [推定、本文未読・検索エンジン抄録ベース] 壁時計時間を揃えると単一エージェントが並列構成に追いつく場合がある/委譲は精度を下げる方が多い、という実証。herdr-auto-split/claude-delegateの分割判断の見直し材料として採用検討、手元のjev-router.log.jsonlでの実測待ち"
+    },
+    {
+      "tool": "jj v0.47.1 → v0.48.0",
+      "decided_at": "2026-12-03",
+      "decision": "⌀ [確認済] 破壊的変更(bookmark set/move後方移動許可・debug snapshot廃止等)と新機能(run --keep-changes等)、通常のマイナー版更新"
+    },
+    {
+      "tool": "lazygit v0.66.3 → v0.67.0",
+      "decided_at": "2026-12-03",
+      "decision": "⌀ [確認済] bisect改善・中断操作対応・描画性能改善、既導入ツールの通常の機能追加"
+    },
+    {
+      "tool": "sheldon 0.8.5 → 0.8.6",
+      "decided_at": "2026-12-03",
+      "decision": "⌀ [不明] RELEASES.md本文未確認、軽微と推定"
+    },
+    {
+      "tool": "Hyprland/niri/helix/zellij/chezmoi/blink.cmp/Ghostty/Tailscale/mise 最新版確認",
+      "decided_at": "2026-12-03",
+      "decision": "⌀ [確認済] git ls-remote --tags直接確認、いずれも12/1判定から実質変化なし"
+    },
+    {
+      "tool": "CachyOS 11月版ISO(訂正)",
+      "decided_at": "2026-12-03",
+      "decision": "⌀ [推定] PhoronixがCachyOS November 2026 ISO(EAC Linux v2・新recoveryツール・kernel 7.3.5・初のWSLイメージ)を11/22付で既報。本radarが11/15〜12/1に連続して「11月版未確認、8月版のまま」と記録していたのは誤りだった可能性が高い。12月版ISOは未確認"
+    },
+    {
+      "tool": "ROCm CachyOSリポジトリ反映状況",
+      "decided_at": "2026-12-03",
+      "decision": "⌀ [不明] 前回から新規確認情報なし、ネットワーク許可外で直接確認不可の制約継続"
+    },
+    {
+      "tool": "弥生会計Next MCP連携",
+      "decided_at": "2026-12-03",
+      "decision": "⌀ [確認済] 公式ページで「2026年12月以降リリース予定」のまま、本日時点で提供開始は確認できず(リリースノート予定ページ日付2026-12-16)"
+    },
+    {
+      "tool": "freee/マネーフォワード/弥生 AI機能動向・一人社長向けバックオフィスSaaS",
+      "decided_at": "2026-12-03",
+      "decision": "⌀ [確認済] 12月固有の新規発表確認できず、既出の範囲内"
+    },
+    {
+      "tool": "Codex CLI/Antigravity CLI/Cursor",
+      "decided_at": "2026-12-03",
+      "decision": "⌀ [不明] 12月固有の新着確認できず、本環境は未使用のため導入動機なし"
+    },
+    {
+      "tool": "自宅サーバー/監視/バックアップ/電源/ストレージ/ネットワーク",
+      "decided_at": "2026-12-03",
+      "decision": "⌀ [不明] 既出ツールの範囲内、12月固有の新着なし"
+    },
+    {
+      "tool": "Hyprland/niri/sway/river WM動向",
+      "decided_at": "2026-12-03",
+      "decision": "⌀ [確認済] 12月固有の発表・方向転換なし"
     }
   ]
 }
