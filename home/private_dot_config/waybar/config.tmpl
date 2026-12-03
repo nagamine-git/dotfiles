@@ -182,7 +182,7 @@
     "tooltip": true
   },
 
-  // Web 会議のリングライト (ringlight)。クリックで点け消し、ホイールで強さ、右クリックで色温度と位置。
+  // Web 会議のリングライト (ringlight)。クリックで点け消し、ホイールで強さ、右クリックで自動点灯・色温度・位置を設定。
   // 状態が変わると ringlight が SIGRTMIN+9 で即座に描き直させる
   "custom/ringlight": {
     "exec": "~/.local/bin/ringlight status",
@@ -197,6 +197,8 @@
     "menu-file": "~/.config/waybar/ringlight_menu.xml",
     "menu-actions": {
       "toggle": "~/.local/bin/ringlight toggle",
+      "auto_on": "~/.local/bin/ringlight auto on",
+      "auto_off": "~/.local/bin/ringlight auto off",
       "k2700": "~/.local/bin/ringlight set kelvin 2700",
       "k3200": "~/.local/bin/ringlight set kelvin 3200",
       "k4000": "~/.local/bin/ringlight set kelvin 4000",
