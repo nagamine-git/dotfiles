@@ -3,7 +3,8 @@
 # (~/ghq/github.com/nagamine-git/ringa、~/.local/bin/ringa)。設定は ~/.config/ringa/config で、
 # 点いている間に書き換えるとその場で反映される。
 #
-#   ringlight watch                 カメラ (/dev/video*) を開いているプロセスがある間だけ点ける (Hyprland の起動時に 1 つ)
+#   ringlight watch                 自動点灯が ON のとき、カメラ使用中だけ点ける (Hyprland の起動時に 1 つ)
+#   ringlight auto on | off         カメラ連動の自動点灯を切り替える (既定は ON)
 #   ringlight toggle | on | off     手動の点け消し (Super+F12、waybar のアイコンのクリック)
 #   ringlight set <key> <value>     kelvin / intensity / focus / focus_strength を書き換える (waybar の右クリックのメニュー)
 #   ringlight step <+0.1|-0.1>      強さを上げ下げする (waybar のアイコンのホイール)
@@ -12,13 +13,15 @@ set -u
 
 RINGA="$HOME/.local/bin/ringa"
 CFG="${XDG_CONFIG_HOME:-$HOME/.config}/ringa/config"
+AUTO_OFF="${XDG_STATE_HOME:-$HOME/.local/state}/ringlight/auto-off"
 WAYBAR_SIGNAL=9
 INTERVAL=2
 
 running() { pgrep -x ringa >/dev/null 2>&1; }
 refresh_bar() { pkill -RTMIN+"$WAYBAR_SIGNAL" -x waybar 2>/dev/null || true; }
-light_on() { running || (setsid "$RINGA" >/dev/null 2>&1 < /dev/null &); }
+light_on() { running || (setsid "$RINGA" >/dev/null 2>&1 < /dev/null 9>&- &); }
 light_off() { pkill -x ringa 2>/dev/null || true; }
+auto_enabled() { [ ! -e "$AUTO_OFF" ]; }
 
 get() {  # get <key> <default>
   local v
@@ -59,6 +62,13 @@ case "${1:-}" in
     sleep 0.3; refresh_bar ;;
   on) light_on; sleep 0.3; refresh_bar ;;
   off) light_off; refresh_bar ;;
+  auto)
+    case "${2:-}" in
+      on) rm -f -- "$AUTO_OFF" || exit 1 ;;
+      off) mkdir -p -- "${AUTO_OFF%/*}" && touch -- "$AUTO_OFF" || exit 1 ;;
+      *) echo "usage: ringlight auto on | off" >&2; exit 2 ;;
+    esac
+    refresh_bar ;;
   set)
     [ $# -eq 3 ] || { echo "usage: ringlight set <kelvin|intensity|focus|focus_strength> <value>" >&2; exit 2; }
     case "$2" in kelvin|intensity|focus|focus_strength) ;; *) echo "unknown key: $2" >&2; exit 2 ;; esac
@@ -71,7 +81,8 @@ case "${1:-}" in
     k=$(get kelvin 4000); i=$(get intensity 0.8); f=$(get focus none); s=$(get focus_strength 0)
     pct=$(awk -v i="$i" 'BEGIN { printf "%d", i * 100 }')
     if running; then text="󰛨"; class="on"; state="点灯中"; else text="󰛩"; class="off"; state="消灯"; fi
-    tip="リングライト: ${state}\n色温度 ${k}K / 強さ ${pct}% / 位置 $(focus_label "$f") (寄せ ${s})\n\nクリック / Super+F12: 点け消し\nホイール: 強さ\n右クリック: 色温度・位置\nカメラを使っている間は自動で点きます"
+    if auto_enabled; then auto=ON; else auto=OFF; fi
+    tip="リングライト: ${state}\nカメラ連動の自動点灯: ${auto}\n色温度 ${k}K / 強さ ${pct}% / 位置 $(focus_label "$f") (寄せ ${s})\n\nクリック / Super+F12: 点け消し\nホイール: 強さ\n右クリック: 自動点灯・色温度・位置"
     printf '{"text":"%s","class":"%s","tooltip":"%s"}\n' "$text" "$class" "$tip" ;;
   watch)
     [ -x "$RINGA" ] || { echo "ringlight: $RINGA が無い (~/ghq/github.com/nagamine-git/ringa で cargo install --path . --root ~/.local)" >&2; exit 1; }
@@ -79,7 +90,8 @@ case "${1:-}" in
     flock -n 9 || exit 0
     prev=0
     while true; do
-      if camera_in_use; then now=1; else now=0; fi
+      # OFF は新たな自動点灯を止める。点灯済みなら、従来どおりカメラを閉じたときに消す。
+      if { [ "$prev" = 1 ] || auto_enabled; } && camera_in_use; then now=1; else now=0; fi
       if [ "$now" != "$prev" ]; then
         if [ "$now" = 1 ]; then light_on; else light_off; fi
         prev=$now
@@ -88,6 +100,6 @@ case "${1:-}" in
       sleep "$INTERVAL"
     done ;;
   *)
-    sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'
     exit 2 ;;
 esac

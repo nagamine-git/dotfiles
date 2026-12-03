@@ -4,6 +4,10 @@
   <object class="GtkMenu" id="menu">
     <child><object class="GtkMenuItem" id="toggle"><property name="label">点ける / 消す</property></object></child>
     <child><object class="GtkSeparatorMenuItem" id="sep0"/></child>
+    <child><object class="GtkMenuItem" id="m_auto"><property name="label">カメラ連動の自動点灯</property><child type="submenu"><object class="GtkMenu" id="sub_auto">
+      <child><object class="GtkMenuItem" id="auto_on"><property name="label">ON</property></object></child>
+      <child><object class="GtkMenuItem" id="auto_off"><property name="label">OFF</property></object></child>
+    </object></child></object></child>
     <child><object class="GtkMenuItem" id="m_k2"><property name="label">色温度</property><child type="submenu"><object class="GtkMenu" id="sub_k2">
       <child><object class="GtkMenuItem" id="k2700"><property name="label">2700K (電球色)</property></object></child>
       <child><object class="GtkMenuItem" id="k3200"><property name="label">3200K</property></object></child>
