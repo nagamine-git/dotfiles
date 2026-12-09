@@ -1,14 +1,15 @@
 {{ if eq .chezmoi.os "linux" -}}
 #!/usr/bin/env bash
-# Preship (日本) の本体と見張り・書き出しを有効にする。am5-itx だけ。
+# Preship (日本) の見張り・書き出しを有効にする。am5-itx だけ。
 {{ if eq .chezmoi.hostname "am5-itx" -}}
 # service: {{ include "private_dot_config/systemd/user/preship-jp.service.tmpl" | sha256sum }}
 # watch: {{ include "private_dot_config/systemd/user/preship-jp-watch.service.tmpl" | sha256sum }} {{ include "private_dot_config/systemd/user/preship-jp-watch.timer.tmpl" | sha256sum }}
 # backup: {{ include "private_dot_config/systemd/user/preship-jp-backup.service.tmpl" | sha256sum }} {{ include "private_dot_config/systemd/user/preship-jp-backup.timer.tmpl" | sha256sum }}
 set -eu
 systemctl --user daemon-reload
-# 本体は、版を入れてから (deploy/release.sh) 動かす。ここでは起動時に上がるようにだけする。
-systemctl --user enable preship-jp.service
+# 旧 Rust 版の本体 (preship-jp.service、127.0.0.1:8790) は 2026-12-09 に本人の決定で止めた (項目 205。データは残す)。
+# ここでは有効にしない。戻すときは `systemctl --user enable --now preship-jp.service` を実行し、下の 1 行を戻す。
+# systemctl --user enable preship-jp.service
 systemctl --user enable --now preship-jp-watch.timer preship-jp-backup.timer
 {{ end -}}
 {{ end -}}
