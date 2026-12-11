@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Ctrl+Super+V: 履歴を選び、元のアプリに貼り付ける。
+set -eu -o pipefail
+
+history=$(cliphist list)
+[[ -n $history ]] || exit 0
+selection=$(printf '%s\n' "$history" | vicinae dmenu -n "クリップボードの履歴" -p "選ぶと貼り付けます" --no-metadata) || exit 0
+[[ -n $selection ]] || exit 0
+
+# 選択が無効になっても今のクリップボードを上書きしない。画像もあるのでシェル変数には入れない。
+payload=$(mktemp "${XDG_RUNTIME_DIR:?}/cliphist-paste.XXXXXX")
+trap 'rm -f -- "$payload"' EXIT
+printf '%s\n' "$selection" | cliphist decode >"$payload"
+wl-copy <"$payload"
+
+# ランチャーからフォーカスが戻るのを待つ。wtype の仮想キー配列では XWayland に v が Esc として届く。
+sleep 0.1
+hyprctl --batch 'dispatch hl.dsp.send_key_state({ mods = "CTRL", key = "V", state = "down" }); dispatch hl.dsp.send_key_state({ mods = "CTRL", key = "V", state = "up" })'

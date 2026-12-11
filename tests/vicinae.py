@@ -1,7 +1,4 @@
-"""Vicinae のランチャー。Hyprland の設定の描画、Vicinae の設定ファイル、Meet に参加するスクリプトコマンド。
-
-Vicinae 本体と gog・xdg-open は呼ばず、偽物だけを使う。
-"""
+"""Vicinae のランチャー設定と、クリップボード履歴・電源・Meet のスクリプト。外部コマンドは偽物を使う。"""
 from datetime import datetime
 import json
 import os
@@ -18,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 HYPR = ROOT / "home/private_dot_config/hypr/hyprland.lua.tmpl"
 IGNORE = ROOT / "home/.chezmoiignore"
 VICINAE_DIR = ROOT / "home/private_dot_config/vicinae"
+CLIPBOARD = ROOT / "home/dot_local/bin/executable_clipboard-history-paste"
 MEET = ROOT / "home/dot_local/share/private_vicinae/scripts/executable_meet-join.sh"
 CHEZMOI = shutil.which("chezmoi")
 JQ = shutil.which("jq")
@@ -83,6 +81,10 @@ class HyprlandBinds(unittest.TestCase):
                 self.assertIn("vicinae 'vicinae://launch/applications?toggle=true'", hypr)
                 self.assertIn("vicinae 'vicinae://launch/wm/switch-windows?toggle=true'", hypr)
                 self.assertIn('namespace = "vicinae"', hypr)
+                self.assertIn(
+                    'hl.bind("CTRL + " .. mainMod .. " + V", hl.dsp.exec_cmd("~/.local/bin/clipboard-history-paste")',
+                    hypr,
+                )
                 self.assertNotIn("unified_launcher", hypr)
                 self.assertNotIn("rofi", hypr)   # rofi の用途はすべて vicinae dmenu に移した
 
@@ -157,11 +159,76 @@ class VicinaeConfig(unittest.TestCase):
     def test_linux_only(self):
         darwin = render(IGNORE.read_text(), "m1pro", "darwin").splitlines()
         linux = render(IGNORE.read_text(), "fp7-e14").splitlines()
-        patterns = [".config/vicinae", ".local/share/vicinae"]
+        patterns = [".config/vicinae", ".local/share/vicinae", ".local/bin/clipboard-history-paste"]
         patterns += [f".local/bin/{script}" for script, _ in POWER_PROGRAMS.values()]
         for pattern in patterns:
             self.assertIn(pattern, darwin)
             self.assertNotIn(pattern, linux)
+
+
+class ClipboardHistory(unittest.TestCase):
+    def test_selection_is_copied_and_pasted_only_after_successful_decode(self):
+        fake_command = f"""#!{sys.executable}
+import json, os, sys
+from pathlib import Path
+
+name = Path(sys.argv[0]).name
+case = os.environ["CASE"]
+if name == "cliphist":
+    name = sys.argv[1]
+with open(os.environ["LOG"], "a") as log:
+    print(json.dumps([name, *sys.argv[1:]]), file=log)
+
+row = b"7\\tpreview\\n"
+if name == "list":
+    if case != "empty":
+        sys.stdout.buffer.write(row)
+elif name == "vicinae":
+    assert sys.stdin.buffer.read() == row
+    if case == "cancel":
+        sys.exit(1)
+    sys.stdout.buffer.write(row)
+elif name == "decode":
+    assert sys.stdin.buffer.read() == row
+    sys.stdout.buffer.write(b"data\\x00\\xff\\n")
+    if case == "decode-fail":
+        sys.exit(1)
+elif name == "wl-copy":
+    assert sys.stdin.buffer.read() == b"data\\x00\\xff\\n"
+    if case == "copy-fail":
+        sys.exit(1)
+"""
+        cases = {
+            "select": (0, ["list", "vicinae", "decode", "wl-copy", "sleep", "hyprctl"]),
+            "empty": (0, ["list"]),
+            "cancel": (0, ["list", "vicinae"]),
+            "decode-fail": (1, ["list", "vicinae", "decode"]),
+            "copy-fail": (1, ["list", "vicinae", "decode", "wl-copy"]),
+        }
+        for case, (status, expected) in cases.items():
+            with self.subTest(case=case), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                fake, runtime, log = root / "bin", root / "run", root / "calls.jsonl"
+                fake.mkdir()
+                runtime.mkdir()
+                for name in ("cliphist", "vicinae", "wl-copy", "sleep", "hyprctl"):
+                    command = fake / name
+                    command.write_text(fake_command)
+                    command.chmod(0o755)
+                env = {**os.environ, "PATH": f"{fake}:{os.defpath}", "CASE": case,
+                       "XDG_RUNTIME_DIR": str(runtime), "LOG": str(log)}
+                res = subprocess.run(["bash", str(CLIPBOARD)], env=env, capture_output=True, text=True, timeout=5)
+                self.assertEqual(res.returncode, status, res.stderr)
+                calls = [json.loads(line) for line in log.read_text().splitlines()]
+                self.assertEqual([call[0] for call in calls], expected)
+                self.assertEqual(list(runtime.iterdir()), [])
+                if case == "select":
+                    self.assertEqual(calls[-1][1], "--batch")
+                    actions = calls[-1][2].split("; ")
+                    self.assertEqual(actions, [
+                        f'dispatch hl.dsp.send_key_state({{ mods = "CTRL", key = "V", state = "{state}" }})'
+                        for state in ("down", "up")
+                    ])
 
 
 @unittest.skipUnless(JQ, "jq が必要")

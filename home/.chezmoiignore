@@ -68,6 +68,7 @@
 # Vicinae の電源の Lock / Logout から呼ぶ (Hyprland 用)
 .local/bin/lock-screen
 .local/bin/hypr-logout
+.local/bin/clipboard-history-paste
 {{- end }}
 
 # fp7-e14 は常時ホスト (蓋を閉じてヘッドレス) なので画面のロックと dpms を使わない
