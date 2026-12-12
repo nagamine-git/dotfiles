@@ -76,7 +76,12 @@ hl.on("hyprland.start", function()
     hl.exec_cmd("~/.local/bin/droidcam.sh &")
     -- sleep_backup は exec-once では機能せず (起動時点で「スリープ復帰5分以内」を満たさず
     -- 即終了 + sudo timeshift が対話不能)、systemd timer 方式も未運用のまま 2026-07 に撤去済み。
+    {{ if eq .chezmoi.hostname "am5-itx" -}}
+    -- ローカルビルドを優先し、幽霊クリック対策のログを journal に残す。
+    hl.exec_cmd([[PATH="$HOME/.local/bin:$PATH" systemd-cat -t way-thumbsense way-thumbsense --exclude-left=10 --exclude-right=10 &]])
+    {{ else -}}
     hl.exec_cmd("way-thumbsense --exclude-left=10 --exclude-right=10 &")
+    {{ end -}}
     -- Web 会議のリングライト: カメラを使っている間だけ画面の縁を光らせる (Super+F12・waybar で手動の点け消しと設定)
     hl.exec_cmd("~/.local/bin/ringlight watch &")
 end)
@@ -424,7 +429,10 @@ hl.device({
 
 -- StarCraft2 Grid-Inspired Layout for Colemak Users
 local mainMod = "SUPER"
-
+{{ if eq .chezmoi.hostname "am5-itx" -}}
+-- keyd の F20 (XKB 198) は evdev で XF86AudioMicMute に解決される。物理コードで区別する。
+hl.bind("code:198", hl.dsp.exec_cmd([[/usr/bin/python -B "$HOME/.local/share/busy-desk-voice/hyprwhspr/hyprwhspr_ptt.py"]]), { ignore_mods = true, description = "音声入力｜Shift+Space 長押し" })
+{{ end }}
 -- === BASIC APPLICATIONS ===
 hl.bind(mainMod .. " + Return", hl.dsp.exec_cmd(terminal), { description = "アプリ｜端末" })
 hl.bind(mainMod .. " + SHIFT + Return", hl.dsp.exec_cmd(terminal .. [[ -e zsh -c "vim ~/memo.md"]], { float = true, size = "30% 40%", center = true }), { description = "アプリ｜メモ (~/memo.md) を小窓で" })
@@ -565,7 +573,10 @@ hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true , desc
 hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("swayosd-client --output-volume raise"), { locked = true, repeating = true , description = "メディア｜音量を上げる" })
 hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("swayosd-client --output-volume lower"), { locked = true, repeating = true , description = "メディア｜音量を下げる" })
 hl.bind("XF86AudioMute", hl.dsp.exec_cmd("swayosd-client --output-volume mute-toggle"), { locked = true, repeating = true , description = "メディア｜ミュート" })
-hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd("swayosd-client --input-volume mute-toggle"), { locked = true, repeating = true , description = "メディア｜マイクのミュート" })
+{{ if eq .chezmoi.hostname "am5-itx" -}}
+-- ミュートキー (Linux KEY_MICMUTE) は XKB 256。PTT 用の F20 では発火させない。
+{{ end -}}
+hl.bind("{{ if eq .chezmoi.hostname "am5-itx" }}code:256{{ else }}XF86AudioMicMute{{ end }}", hl.dsp.exec_cmd("swayosd-client --input-volume mute-toggle"), { locked = true, repeating = true , description = "メディア｜マイクのミュート" })
 hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd("swayosd-client --brightness raise"), { locked = true, repeating = true })
 hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("swayosd-client --brightness lower"), { locked = true, repeating = true })
 
