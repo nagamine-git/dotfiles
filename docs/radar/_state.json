@@ -1,5 +1,5 @@
 {
-  "last_run": "2026-12-03",
+  "last_run": "2026-12-12",
   "seen": [
     {
       "tool": "Claude Code v2.1.326 (Code Modeをagent teamsで有効化可能に・OTEL_RESOURCE_INCLUDE_HOST追加・Bashパーミッションチェック/macOS・Linux・WSLのサンドボックス保護強化・auto mode一部シェルコマンド停止化・PowerShell確認対象拡大)",
@@ -1000,6 +1000,81 @@
       "tool": "Hyprland/niri/sway/river WM動向",
       "decided_at": "2026-12-03",
       "decision": "⌀ [確認済] 12月固有の発表・方向転換なし"
+    },
+    {
+      "tool": "Claude Code v2.1.336 → v2.1.346 (Linux: サンドボックスがbwrap/socatをPATHの他実装より優先・v2.1.341サンドボックス化コマンドが既定でSSH/クラウド保存済みログインを読まなくなる変更・auto modeがフック編集を確認対象化・v2.1.340 Claude Desktop側chatTabEnabled等4設定が2026-12-17に受付終了警告)",
+      "decided_at": "2026-12-12",
+      "decision": "★★★ [確認済、一部推定] 公式CHANGELOG.md直接確認(WebFetch)。本リポジトリのautoMode.allow(am5-itx/fp7-e14/m1pro-mbp14へのssh/scp/rsync許可)とsandbox.*未設定の組み合わせがSSH鍵読み込み変更の影響を受ける可能性(推定、サンドボックス実際の有効状態は未確認)。system/pkglist.txtにbubblewrap/socatの明示的記載なし"
+    },
+    {
+      "tool": "lazygit v0.67.0 → v0.68.0",
+      "decided_at": "2026-12-12",
+      "decision": "⌀ [確認済] git ls-remote --tags直接確認。コミット300件上限撤廃・コミットグラフ改善・--blame・VS Code拡張。既導入ツールの通常の機能追加"
+    },
+    {
+      "tool": "chezmoi v2.74.2 → v2.75.0",
+      "decided_at": "2026-12-12",
+      "decision": "⌀ [確認済] GitHub Releases直接確認(12/9)。post-quantum age暗号の既定化等、本リポジトリは暗号化未使用のため直撃なし"
+    },
+    {
+      "tool": "mise v2026.12.3 → v2026.12.7 (vfoxプラグイン系列と本体系列の分離確認)",
+      "decided_at": "2026-12-12",
+      "decision": "⌀ [確認済] git ls-remote --tags直接確認、パッチリリースのみ。過去radarが追っていた「vfox-v*」タグはmise内蔵vfoxプラグインの別バージョン系列で本体v2026.12.x系とは別物と判明、今後は本体タグを確認する"
+    },
+    {
+      "tool": "Tailscale v1.106.3 → v1.106.5",
+      "decided_at": "2026-12-12",
+      "decision": "⌀ [確認済] git ls-remote --tags直接確認、パッチのみ。v1.107.0-preは依然プレリリース"
+    },
+    {
+      "tool": "freee-mcp v0.39.0 → v0.39.6",
+      "decided_at": "2026-12-12",
+      "decision": "⌀ [確認済] git ls-remote --tags直接確認、パッチのみ。無効化継続中のため優先度低いまま"
+    },
+    {
+      "tool": "Hyprland/niri/zellij/sheldon/blink.cmp 最新版確認",
+      "decided_at": "2026-12-12",
+      "decision": "⌀ [確認済] git ls-remote --tags直接確認、いずれも12/3判定から変化なし"
+    },
+    {
+      "tool": "CachyOS 12月版ISO",
+      "decided_at": "2026-12-12",
+      "decision": "⌀ [確認済] WebSearchでも12月版ISOの発表は未確認、直近は11月版(EAC Linux v2・Package Installer 2.0等、12/3既報)のまま"
+    },
+    {
+      "tool": "ROCm CachyOSリポジトリ反映状況",
+      "decided_at": "2026-12-12",
+      "decision": "⌀ [不明] 前回から新規確認情報なし、dashboard/packages.cachyos.orgは直接確認不可の制約継続"
+    },
+    {
+      "tool": "弥生会計Next MCP連携",
+      "decided_at": "2026-12-12",
+      "decision": "⌀ [確認済] 公式ページ(yayoi-kk.co.jp)で「2026年12月以降リリース予定」のまま。リリースノート予定ページ日付2026-12-16が近づいている、次回要確認"
+    },
+    {
+      "tool": "freee/マネーフォワード AI機能動向・一人社長向けバックオフィスSaaS",
+      "decided_at": "2026-12-12",
+      "decision": "⌀ [確認済] 12月固有の新規発表確認できず、既出(kaname AI・プエンテ「A子さん」・BlueAI「マルナゲ」等)の範囲内"
+    },
+    {
+      "tool": "Codex CLI/Antigravity CLI/Cursor",
+      "decided_at": "2026-12-12",
+      "decision": "⌀ [不明] 検索で得られる出典の多くがrelease-tracker系サイトでバージョン・日付の信頼性低い。本環境は未使用のため導入動機なし"
+    },
+    {
+      "tool": "新規MCPサーバー調査",
+      "decided_at": "2026-12-12",
+      "decision": "⌀ [推定] 汎用ブログ・SEO記事中心、本環境の既存MCP構成(dot_agents/mcp.json)に直撃する実用サーバーは確認できず"
+    },
+    {
+      "tool": "自宅サーバー/監視/バックアップ系(HomeButler・Zerobyte・VaultWitness等)",
+      "decided_at": "2026-12-12",
+      "decision": "⌀ [不明] いずれも既出または公開日未確認、本機のbtrfsスナップショット+restic構成に直撃する新着なし"
+    },
+    {
+      "tool": "エージェント運用の知見・研究(F節): キャッシュ/コンパクション関連arXiv論文の再確認",
+      "decided_at": "2026-12-12",
+      "decision": "⌀ [確認済] 期間内(12/3→12/12)のA/B段新規実証研究は確認できず。既出研究(arXiv 2611.33893・2611.16526、12/3既報)の範囲内のため再掲せず"
     }
   ]
 }
