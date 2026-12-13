@@ -1,91 +1,6 @@
 {
-  "last_run": "2026-12-03",
+  "last_run": "2026-12-13",
   "seen": [
-    {
-      "tool": "Claude Code v2.1.326 (Code Modeをagent teamsで有効化可能に・OTEL_RESOURCE_INCLUDE_HOST追加・Bashパーミッションチェック/macOS・Linux・WSLのサンドボックス保護強化・auto mode一部シェルコマンド停止化・PowerShell確認対象拡大)",
-      "decided_at": "2026-11-16",
-      "decision": "★★★ [確認済] 公式CHANGELOG.md(raw)直接確認、v2.1.325から1件進行。本radar自身のdefaultMode: auto + クラウドスケジュールタスク + dot_claude/agents配下の多重サブエージェント構成の信頼性・安全性に関わる修正"
-    },
-    {
-      "tool": "Hyprland v0.57.2/Ghostty v1.4.0/niri v26.04/helix 25.07.1/jj v0.47.1/zellij v0.46.0/lazygit v0.66.3/chezmoi v2.74.1/blink.cmp v1.10.2/Tailscale v1.104.7 最新版確認",
-      "decided_at": "2026-11-16",
-      "decision": "⌀ [確認済] git ls-remote --tags直接確認、いずれも変化なし。Tailscaleはv1.105.0-preタグがあるがプレリリース段階でGitHub Releases未掲載"
-    },
-    {
-      "tool": "freee-mcp v0.38.0 最新版確認",
-      "decided_at": "2026-11-16",
-      "decision": "⌀ [確認済] CHANGELOG.md直接確認、変化なし"
-    },
-    {
-      "tool": "CachyOS 11月リリース",
-      "decided_at": "2026-11-16",
-      "decision": "⌀ [確認済] discuss.cachyos.org/cachyos.org/blog確認、11月版ISOの発表は依然未確認、直近は8月版のまま"
-    },
-    {
-      "tool": "ROCm CachyOSリポジトリ反映状況",
-      "decided_at": "2026-11-16",
-      "decision": "⌀ [推定] WebSearchのスニペット情報でcomposable-kernel/migraphx等一部パッケージが7.2系に乗った可能性があるが、hsa-rocr等コアは依然7.1系で断片的。packages.cachyos.orgへの直接アクセスがネットワーク制限で不可のため未確定、次回直接確認を推奨"
-    },
-    {
-      "tool": "freee/マネーフォワード/弥生 AI機能動向",
-      "decided_at": "2026-11-16",
-      "decision": "⌀ [確認済] 11月固有の新規発表確認できず、既出動向から変化なし"
-    },
-    {
-      "tool": "一人社長/一人法人向けバックオフィスAI SaaS",
-      "decided_at": "2026-11-16",
-      "decision": "⌀ [確認済] 11月固有の新サービス発表は確認できず、既出(プエンテ「A子さん」・マネーフォワードAI Cowork等)の範囲内"
-    },
-    {
-      "tool": "Codex CLI/Antigravity CLI/Cursor",
-      "decided_at": "2026-11-16",
-      "decision": "⌀ [確認済] いずれも11月前半の既報から進行なし。本環境は未使用のため導入動機なし"
-    },
-    {
-      "tool": "新規MCPサーバー調査",
-      "decided_at": "2026-11-16",
-      "decision": "⌀ [推定] 話題性のある新規実用サーバーは確認できず"
-    },
-    {
-      "tool": "nvim補完/LSP/tmux/zsh/git TUI/エディタ代替/dotfiles管理/mise 開発環境動向",
-      "decided_at": "2026-11-16",
-      "decision": "⌀ [確認済] mise v2026.11.1のlockfile format v4破壊的変更(11月上旬、観測期間外)程度のみ、11/15〜16固有の新着なし"
-    },
-    {
-      "tool": "Hyprland/niri/sway/river WM動向",
-      "decided_at": "2026-11-16",
-      "decision": "⌀ [確認済] 11月固有の発表・方向転換なし"
-    },
-    {
-      "tool": "自宅サーバー/監視/バックアップ/電源/ストレージ/ネットワーク",
-      "decided_at": "2026-11-16",
-      "decision": "⌀ [確認済] Portabase(DB特化バックアップ、2026-11-18公開予定というアナウンスのみで未公開)等の予定情報のみ、既出ツールの範囲内で新着なし"
-    },
-    {
-      "tool": "mise bootstrap/dotfiles機能",
-      "decided_at": "2026-11-17",
-      "decision": "★ [確認済/推定混在] — v2026.11.7〜11.9のGitHub Releasesで[bootstrap.settings.macos]等を確認。2026年7月安定版昇格は二次情報。本リポジトリのchezmoi+system/pkglist.txtと機能領域が重なり始めたが移行コスト高、導入しない"
-    },
-    {
-      "tool": "Hyprland/niri/zellij/lazygit/jj/chezmoi/blink.cmp/Ghostty/Tailscale/helix/sheldon",
-      "decided_at": "2026-11-17",
-      "decision": "⌀ [確認済] git ls-remote --tags/公式Releases直接確認、いずれも11/16判定から変化なし"
-    },
-    {
-      "tool": "Claude Code v2.1.326",
-      "decided_at": "2026-11-17",
-      "decision": "⌀ [確認済] 公式CHANGELOG.md直接確認、新規リリースなし"
-    },
-    {
-      "tool": "freee-mcp v0.38.2",
-      "decided_at": "2026-11-17",
-      "decision": "⌀ [確認済] CHANGELOG.md直接確認、v0.38.1/v0.38.2ともパッチのみ。プラグイン無効化済み"
-    },
-    {
-      "tool": "CachyOS 11月リリース",
-      "decided_at": "2026-11-17",
-      "decision": "⌀ [確認済] 11月版ISOの発表は依然未確認、直近は8月版のまま"
-    },
     {
       "tool": "ROCm CachyOSリポジトリ反映状況",
       "decided_at": "2026-11-17",
@@ -1000,6 +915,91 @@
       "tool": "Hyprland/niri/sway/river WM動向",
       "decided_at": "2026-12-03",
       "decision": "⌀ [確認済] 12月固有の発表・方向転換なし"
+    },
+    {
+      "tool": "Claude Code v2.1.337→v2.1.346 (v2.1.346: auto modeの確認対象にPreToolUse/PermissionRequestフックが実行するスクリプトの編集を追加・v2.1.341: サンドボックス内コマンドが既定で保存済みSSH/クラウド認証情報を読めなくなった・v2.1.345: /changelog追加・サイバー分析関連メッセージの自動モデル切替・/workflows失敗ワークフロー再開)",
+      "decided_at": "2026-12-13",
+      "decision": "★★★ [確認済] 公式CHANGELOG.md直接確認(WebFetch)。dot_claude/hooks/executable_herdr-agent-summary.sh・herdr-subagents.sh・herdr-tab-title.sh・injection-guard.shの編集がauto modeで未承認停止の対象になり得る。本radar自身がdefaultMode: autoで動くため要観察。SSH認証情報のサンドボックス遮断はdot_local/bin/agent-mac-ssh-bootstrap等に関連。自動適用で設定変更は不要"
+    },
+    {
+      "tool": "Codex CLI/Antigravity CLI/Gemini CLI/Cursor",
+      "decided_at": "2026-12-13",
+      "decision": "⌀ [推定] 出典間でバージョン表記不一致、確度低い。本環境は未使用のため導入動機なし"
+    },
+    {
+      "tool": "新規MCPサーバー調査",
+      "decided_at": "2026-12-13",
+      "decision": "⌀ [推定] 公式レジストリは5万件超だが、本環境の既存MCP構成(dot_agents/mcp.json)に直撃する実用的な新着は確認できず"
+    },
+    {
+      "tool": "エージェント運用の知見・研究(F節、arXiv新着)",
+      "decided_at": "2026-12-13",
+      "decision": "⌀ [確認済] 2026-12-03〜12-13のarXiv新着で対照実験・実測を伴うA/Bランク候補は見つからず。CLAUDE_CODE_SUBAGENT_EFFORT環境変数は言及されたが、dot_claude/agents配下は既にfrontmatterでeffort明示済みのため該当なし"
+    },
+    {
+      "tool": "lazygit v0.67.0 → v0.68.0",
+      "decided_at": "2026-12-13",
+      "decision": "⌀ [確認済、内容未確認] git ls-remote --tagsでタグ進行を確認したが、リリースノート本文は未取得"
+    },
+    {
+      "tool": "chezmoi v2.74.2 → v2.75.0",
+      "decided_at": "2026-12-13",
+      "decision": "⌀ [確認済、内容未確認] 同上、タグ進行のみ確認"
+    },
+    {
+      "tool": "jj v0.48.0/niri v26.04/zellij v0.46.1/Hyprland v0.57.2 最新版確認",
+      "decided_at": "2026-12-13",
+      "decision": "⌀ [確認済] いずれも変化なし"
+    },
+    {
+      "tool": "helix 25.07.1 (表記問題再発)",
+      "decided_at": "2026-12-13",
+      "decision": "⌀ [確認済、既知の表記問題] git ls-remoteのバージョンソートで旧v0.x系タグが上位に出る誤認が再発するが、正しい最新は25.07.1のまま変化なし"
+    },
+    {
+      "tool": "Ghostty libghostty-vt 1.0到達(2026-11-06)",
+      "decided_at": "2026-12-13",
+      "decision": "⌀ [確認済] ターミナルエンジンのCライブラリが安定API化、本体アプリとは別系統で直接の影響なし"
+    },
+    {
+      "tool": "mise vfox-v2026.12.7 最新版確認",
+      "decided_at": "2026-12-13",
+      "decision": "⌀ [確認済] 月次パッチ継続、ランタイムマネージャ用途に影響なし"
+    },
+    {
+      "tool": "sheldon リポジトリ所在",
+      "decided_at": "2026-12-13",
+      "decision": "⌀ [不明] GitHub上のリポジトリ所在が変わった可能性があり(タグ取得0件)、次回dev-radarで要再確認"
+    },
+    {
+      "tool": "CachyOS 12月版ISO",
+      "decided_at": "2026-12-13",
+      "decision": "⌀ [確認済] 発表確認できず、直近は11/22の「November 2026」ISOのまま"
+    },
+    {
+      "tool": "ROCm CachyOSリポジトリ反映状況",
+      "decided_at": "2026-12-13",
+      "decision": "⌀ [不明] Arch本家はrocm-core 7.2.4-1までextra/extra-testing進行、CachyOS側の反映タイミングは引き続きネットワーク許可外で直接確認不可"
+    },
+    {
+      "tool": "弥生会計Next MCP連携",
+      "decided_at": "2026-12-13",
+      "decision": "⌀ [確認済] 公式ページで「2026年12月以降リリース予定」のまま、リリースノート予定ページ日付2026-12-16、本日時点で未提供"
+    },
+    {
+      "tool": "マネーフォワード クラウド会計 for GPT (2026-12-11提供終了)",
+      "decided_at": "2026-12-13",
+      "decision": "⌀ [確認済] ChatGPTカスタムGPT機能自体の終了に伴う巻き込まれ廃止。本機は同連携未使用のため影響なし"
+    },
+    {
+      "tool": "freee/マネーフォワード/弥生 AI機能動向・一人社長向けバックオフィスSaaS",
+      "decided_at": "2026-12-13",
+      "decision": "⌀ [確認済] 12月固有の新規発表確認できず、既出(kaname AI・プエンテ「A子さん」・BlueAI「マルナゲ」・采配(SAIHAI)等)の範囲内"
+    },
+    {
+      "tool": "自宅サーバー/監視/バックアップ/電源/ストレージ/ネットワーク",
+      "decided_at": "2026-12-13",
+      "decision": "⌀ [不明] Backuparr v3.0.0・duplistatus v0.8.21・Beszel 0.19.0・Zerobyte等いずれも既出または日付不明、12月固有の新着なし"
     }
   ]
 }
