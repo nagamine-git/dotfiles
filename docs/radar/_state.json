@@ -1,76 +1,6 @@
 {
-  "last_run": "2026-12-03",
+  "last_run": "2026-12-15",
   "seen": [
-    {
-      "tool": "Claude Code v2.1.326 (Code Modeをagent teamsで有効化可能に・OTEL_RESOURCE_INCLUDE_HOST追加・Bashパーミッションチェック/macOS・Linux・WSLのサンドボックス保護強化・auto mode一部シェルコマンド停止化・PowerShell確認対象拡大)",
-      "decided_at": "2026-11-16",
-      "decision": "★★★ [確認済] 公式CHANGELOG.md(raw)直接確認、v2.1.325から1件進行。本radar自身のdefaultMode: auto + クラウドスケジュールタスク + dot_claude/agents配下の多重サブエージェント構成の信頼性・安全性に関わる修正"
-    },
-    {
-      "tool": "Hyprland v0.57.2/Ghostty v1.4.0/niri v26.04/helix 25.07.1/jj v0.47.1/zellij v0.46.0/lazygit v0.66.3/chezmoi v2.74.1/blink.cmp v1.10.2/Tailscale v1.104.7 最新版確認",
-      "decided_at": "2026-11-16",
-      "decision": "⌀ [確認済] git ls-remote --tags直接確認、いずれも変化なし。Tailscaleはv1.105.0-preタグがあるがプレリリース段階でGitHub Releases未掲載"
-    },
-    {
-      "tool": "freee-mcp v0.38.0 最新版確認",
-      "decided_at": "2026-11-16",
-      "decision": "⌀ [確認済] CHANGELOG.md直接確認、変化なし"
-    },
-    {
-      "tool": "CachyOS 11月リリース",
-      "decided_at": "2026-11-16",
-      "decision": "⌀ [確認済] discuss.cachyos.org/cachyos.org/blog確認、11月版ISOの発表は依然未確認、直近は8月版のまま"
-    },
-    {
-      "tool": "ROCm CachyOSリポジトリ反映状況",
-      "decided_at": "2026-11-16",
-      "decision": "⌀ [推定] WebSearchのスニペット情報でcomposable-kernel/migraphx等一部パッケージが7.2系に乗った可能性があるが、hsa-rocr等コアは依然7.1系で断片的。packages.cachyos.orgへの直接アクセスがネットワーク制限で不可のため未確定、次回直接確認を推奨"
-    },
-    {
-      "tool": "freee/マネーフォワード/弥生 AI機能動向",
-      "decided_at": "2026-11-16",
-      "decision": "⌀ [確認済] 11月固有の新規発表確認できず、既出動向から変化なし"
-    },
-    {
-      "tool": "一人社長/一人法人向けバックオフィスAI SaaS",
-      "decided_at": "2026-11-16",
-      "decision": "⌀ [確認済] 11月固有の新サービス発表は確認できず、既出(プエンテ「A子さん」・マネーフォワードAI Cowork等)の範囲内"
-    },
-    {
-      "tool": "Codex CLI/Antigravity CLI/Cursor",
-      "decided_at": "2026-11-16",
-      "decision": "⌀ [確認済] いずれも11月前半の既報から進行なし。本環境は未使用のため導入動機なし"
-    },
-    {
-      "tool": "新規MCPサーバー調査",
-      "decided_at": "2026-11-16",
-      "decision": "⌀ [推定] 話題性のある新規実用サーバーは確認できず"
-    },
-    {
-      "tool": "nvim補完/LSP/tmux/zsh/git TUI/エディタ代替/dotfiles管理/mise 開発環境動向",
-      "decided_at": "2026-11-16",
-      "decision": "⌀ [確認済] mise v2026.11.1のlockfile format v4破壊的変更(11月上旬、観測期間外)程度のみ、11/15〜16固有の新着なし"
-    },
-    {
-      "tool": "Hyprland/niri/sway/river WM動向",
-      "decided_at": "2026-11-16",
-      "decision": "⌀ [確認済] 11月固有の発表・方向転換なし"
-    },
-    {
-      "tool": "自宅サーバー/監視/バックアップ/電源/ストレージ/ネットワーク",
-      "decided_at": "2026-11-16",
-      "decision": "⌀ [確認済] Portabase(DB特化バックアップ、2026-11-18公開予定というアナウンスのみで未公開)等の予定情報のみ、既出ツールの範囲内で新着なし"
-    },
-    {
-      "tool": "mise bootstrap/dotfiles機能",
-      "decided_at": "2026-11-17",
-      "decision": "★ [確認済/推定混在] — v2026.11.7〜11.9のGitHub Releasesで[bootstrap.settings.macos]等を確認。2026年7月安定版昇格は二次情報。本リポジトリのchezmoi+system/pkglist.txtと機能領域が重なり始めたが移行コスト高、導入しない"
-    },
-    {
-      "tool": "Hyprland/niri/zellij/lazygit/jj/chezmoi/blink.cmp/Ghostty/Tailscale/helix/sheldon",
-      "decided_at": "2026-11-17",
-      "decision": "⌀ [確認済] git ls-remote --tags/公式Releases直接確認、いずれも11/16判定から変化なし"
-    },
     {
       "tool": "Claude Code v2.1.326",
       "decided_at": "2026-11-17",
@@ -1000,6 +930,76 @@
       "tool": "Hyprland/niri/sway/river WM動向",
       "decided_at": "2026-12-03",
       "decision": "⌀ [確認済] 12月固有の発表・方向転換なし"
+    },
+    {
+      "tool": "Claude Code v2.1.336 → v2.1.348 (スケジュールタスク同時実行/再起動後未実行の修正・起動失敗リトライ改善・サブエージェントがスケジュールタスク全体を担ってしまう不具合修正・/cd後のAGENTS.md読み込み修正・並列サブエージェントのgit status待ち改善継続・auto modeがフック対象スクリプト編集もチェック)",
+      "decided_at": "2026-12-15",
+      "decision": "★★★ [確認済] 公式CHANGELOG.md直接確認(WebFetch)。本radar自身の運用(スケジュールタスク・多重サブエージェント・AGENTS.md多階層)に直撃"
+    },
+    {
+      "tool": "chezmoi v2.74.2 → v2.75.0 (age暗号化の既定post-quantum化・JSONCテンプレート関数追加・--http-cache)",
+      "decided_at": "2026-12-15",
+      "decision": "★ [確認済] 本環境はage暗号化未使用(秘密はop://参照)のため直接影響なし、情報として記録"
+    },
+    {
+      "tool": "mise v2026.12.2 → v2026.12.9 (asdfプラグインフォールバック445件削除・bootstrap pull挙動変更・セキュリティ強化)",
+      "decided_at": "2026-12-15",
+      "decision": "★ [確認済] 本環境はcoreバックエンドのみ使用・bootstrap pull未使用のため直接影響なし"
+    },
+    {
+      "tool": "lazygit v0.67.0 → v0.68.0 (300コミット読み込み上限撤廃・git.log.order default廃止・行blame機能)",
+      "decided_at": "2026-12-15",
+      "decision": "⌀ [確認済] 既導入ツールの通常更新、git.log.order: default指定は本リポジトリになし"
+    },
+    {
+      "tool": "Cursor → 「Grok Build」改名 (SpaceX買収後のブランド統合)",
+      "decided_at": "2026-12-15",
+      "decision": "⌀ [不明、要独自検証] 一次発表未確認・発信元表記に揺れあり、本環境は未導入のため直接影響なし"
+    },
+    {
+      "tool": "Codex CLI v0.173/0.174・Gemini CLI v0.72.x・Antigravity CLI",
+      "decided_at": "2026-12-15",
+      "decision": "⌀ [推定] バグ修正中心で地殻変動なし、本環境は未使用のため導入動機なし"
+    },
+    {
+      "tool": "新規MCPサーバー調査",
+      "decided_at": "2026-12-15",
+      "decision": "⌀ [確認済] 既存MCP構成の穴を埋める新サーバーは確認できず"
+    },
+    {
+      "tool": "弥生会計Next MCP連携",
+      "decided_at": "2026-12-15",
+      "decision": "⌀ [確認済] 「2026年12月以降リリース予定」のまま、リリースノート予定ページ日付2026-12-16時点でも提供開始・延期の確認できず、次回以降再確認"
+    },
+    {
+      "tool": "freee/マネーフォワード/弥生 AI機能動向・一人社長向けバックオフィスSaaS",
+      "decided_at": "2026-12-15",
+      "decision": "⌀ [確認済] MF個人事業主プラン値上げ(法人対象外)・FCCテクノBPO(地域限定)・キヤノンITS SuperStream-NX(大企業向け)のみ、一人法人に直撃する新規発表なし"
+    },
+    {
+      "tool": "CachyOS 12月版ISO・ROCm CachyOSリポジトリ反映状況",
+      "decided_at": "2026-12-15",
+      "decision": "⌀ [確認済/不明] 12月版ISO未発表、ROCmはArch extra安定版がrocm-core 7.2.4-1のまま混在継続"
+    },
+    {
+      "tool": "Hyprland/niri/sway/river WM動向・immutable系ディストリ",
+      "decided_at": "2026-12-15",
+      "decision": "⌀ [確認済] 地殻変動級の発表なし"
+    },
+    {
+      "tool": "自宅サーバー/監視/バックアップ/電源/ストレージ/ネットワーク",
+      "decided_at": "2026-12-15",
+      "decision": "⌀ [推定] 新着確認できず"
+    },
+    {
+      "tool": "nvim補完/LSP/picker(blink.cmp/nvim-lspconfig/telescope.nvim/fzf-lua)・zsh/sheldon・tmux/zellij",
+      "decided_at": "2026-12-15",
+      "decision": "⌀ [確認済] 期間内リリースなし"
+    },
+    {
+      "tool": "並列サブエージェント/タスク委譲・コンテキスト圧縮に関する新規論文 (arXiv CARTA 2612.14381, HarnessTax 2612.05657)",
+      "decided_at": "2026-12-15",
+      "decision": "C(未確定) [推定] 検索結果からは実測数値を確認できず、A/B根拠として提案するには原文確認が必要。監視継続のみ"
     }
   ]
 }
