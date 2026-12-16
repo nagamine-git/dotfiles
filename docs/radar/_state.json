@@ -1,41 +1,6 @@
 {
-  "last_run": "2026-12-03",
+  "last_run": "2026-12-16",
   "seen": [
-    {
-      "tool": "Claude Code v2.1.326 (Code Modeをagent teamsで有効化可能に・OTEL_RESOURCE_INCLUDE_HOST追加・Bashパーミッションチェック/macOS・Linux・WSLのサンドボックス保護強化・auto mode一部シェルコマンド停止化・PowerShell確認対象拡大)",
-      "decided_at": "2026-11-16",
-      "decision": "★★★ [確認済] 公式CHANGELOG.md(raw)直接確認、v2.1.325から1件進行。本radar自身のdefaultMode: auto + クラウドスケジュールタスク + dot_claude/agents配下の多重サブエージェント構成の信頼性・安全性に関わる修正"
-    },
-    {
-      "tool": "Hyprland v0.57.2/Ghostty v1.4.0/niri v26.04/helix 25.07.1/jj v0.47.1/zellij v0.46.0/lazygit v0.66.3/chezmoi v2.74.1/blink.cmp v1.10.2/Tailscale v1.104.7 最新版確認",
-      "decided_at": "2026-11-16",
-      "decision": "⌀ [確認済] git ls-remote --tags直接確認、いずれも変化なし。Tailscaleはv1.105.0-preタグがあるがプレリリース段階でGitHub Releases未掲載"
-    },
-    {
-      "tool": "freee-mcp v0.38.0 最新版確認",
-      "decided_at": "2026-11-16",
-      "decision": "⌀ [確認済] CHANGELOG.md直接確認、変化なし"
-    },
-    {
-      "tool": "CachyOS 11月リリース",
-      "decided_at": "2026-11-16",
-      "decision": "⌀ [確認済] discuss.cachyos.org/cachyos.org/blog確認、11月版ISOの発表は依然未確認、直近は8月版のまま"
-    },
-    {
-      "tool": "ROCm CachyOSリポジトリ反映状況",
-      "decided_at": "2026-11-16",
-      "decision": "⌀ [推定] WebSearchのスニペット情報でcomposable-kernel/migraphx等一部パッケージが7.2系に乗った可能性があるが、hsa-rocr等コアは依然7.1系で断片的。packages.cachyos.orgへの直接アクセスがネットワーク制限で不可のため未確定、次回直接確認を推奨"
-    },
-    {
-      "tool": "freee/マネーフォワード/弥生 AI機能動向",
-      "decided_at": "2026-11-16",
-      "decision": "⌀ [確認済] 11月固有の新規発表確認できず、既出動向から変化なし"
-    },
-    {
-      "tool": "一人社長/一人法人向けバックオフィスAI SaaS",
-      "decided_at": "2026-11-16",
-      "decision": "⌀ [確認済] 11月固有の新サービス発表は確認できず、既出(プエンテ「A子さん」・マネーフォワードAI Cowork等)の範囲内"
-    },
     {
       "tool": "Codex CLI/Antigravity CLI/Cursor",
       "decided_at": "2026-11-16",
@@ -1000,6 +965,41 @@
       "tool": "Hyprland/niri/sway/river WM動向",
       "decided_at": "2026-12-03",
       "decision": "⌀ [確認済] 12月固有の発表・方向転換なし"
+    },
+    {
+      "tool": "Claude Code v2.1.336→v2.1.348(9バージョン分、スケジュールタスク+サブエージェントの全文丸受けバグ#115578修正・遅いgit statusでの並列サブエージェント停止修正・sandbox有効時のSSH/AWS/Okta認証情報既定非表示化・AGENTS.md/CLAUDE.mdのInstructionsLoadedフック修正)",
+      "decided_at": "2026-12-16",
+      "decision": "★★★ [確認済:再掲:変化あり] 公式changelog.md直接確認(WebFetch)。本radar自身の運用(defaultMode: autoのクラウドスケジュールタスク・dot_claude/agents配下のサブエージェント・AGENTS.md/CLAUDE.mdのネスト読み込み)に直撃する修正複数"
+    },
+    {
+      "tool": "AOrchestra: Automating Sub-Agent Creation for Agentic Orchestration (arXiv 2602.03786, ICML 2026/PMLR v306)",
+      "decided_at": "2026-12-16",
+      "decision": "A格 [確認済] サブタスクごとに指示/文脈/ツール/モデルを動的に組み立てる委譲方式がGAIA/SWE-Bench/Terminal-Benchで最強ベースライン比16.28%相対改善(Gemini-3-Flash)。dot_claude/agents配下の固定ロール型サブエージェントとの比較候補として推奨アクション採用、手元測定前提"
+    },
+    {
+      "tool": "Codex CLI exec --cloud追加(v0.175.0, 2026-12-09)",
+      "decided_at": "2026-12-16",
+      "decision": "⌀ [推定] 非公式トラッカー中心で一次情報未確認。本環境はCodex未使用のため導入動機なし"
+    },
+    {
+      "tool": "Atlassian Remote MCP Server v2(Jira Service Management/Bitbucket/Compass/Loom対応, 2026-11-22)",
+      "decided_at": "2026-12-16",
+      "decision": "⌀ [確認済、ただし11月] dot_agents/mcp.jsonにAtlassian系連携なし、導入動機なし"
+    },
+    {
+      "tool": "blink.cmp v2(開発中、破壊的変更を含みv1系残留を推奨)",
+      "decided_at": "2026-12-16",
+      "decision": "⌀ [確認済] 本環境はinit.lua.tmplで version = '1.*' に明示ピン留め済みのため影響なし"
+    },
+    {
+      "tool": "弥生会計Next MCP連携(AIとの連携機能)",
+      "decided_at": "2026-12-16",
+      "decision": "⌀ [不明] 「2026年12月以降リリース予定」のまま、提供開始の確認できず。yayoi-kk.co.jpは本セッションのネットワーク許可外"
+    },
+    {
+      "tool": "jj/lazygit/sheldon/zellij/helix/niri/sway/river/Hyprland/ROCm/CachyOS/freee/マネーフォワード/自宅サーバー監視バックアップ系(HomeButler/Duplistatus/Arkeep/Beszel)",
+      "decided_at": "2026-12-16",
+      "decision": "⌀ [不明] 期間(12/3〜12/16)で確定的な新着を確認できず、既出の範囲内"
     }
   ]
 }
