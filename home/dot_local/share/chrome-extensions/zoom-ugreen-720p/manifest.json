@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "Zoom: UGREEN を 1280x720 で開く",
+  "version": "1.0.0",
+  "description": "Zoom の Web 版で UGREEN のキャプチャーの映像が縦に伸びるのを防ぐ。映像の保存や送信はしない。",
+  "content_scripts": [
+    {
+      "matches": ["https://*.zoom.us/*"],
+      "js": ["camera.js"],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "all_frames": true,
+      "match_origin_as_fallback": true
+    }
+  ]
+}
