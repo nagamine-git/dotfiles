@@ -1,41 +1,6 @@
 {
-  "last_run": "2026-12-17",
+  "last_run": "2026-12-19",
   "seen": [
-    {
-      "tool": "ROCm CachyOSリポジトリ反映状況",
-      "decided_at": "2026-11-17",
-      "decision": "⌀ [不明] 7.2系パッケージの混在が続くが反映タイミング特定できず"
-    },
-    {
-      "tool": "freee/マネーフォワード/弥生 AI機能動向・一人社長向けバックオフィスSaaS",
-      "decided_at": "2026-11-17",
-      "decision": "⌀ [確認済] 11月固有の新規発表確認できず、既出動向の範囲内"
-    },
-    {
-      "tool": "Codex CLI/Antigravity CLI/Cursor",
-      "decided_at": "2026-11-17",
-      "decision": "⌀ [不明] 直近情報の日付を特定できず、本環境は未使用のため導入動機なし"
-    },
-    {
-      "tool": "新規MCPサーバー調査",
-      "decided_at": "2026-11-17",
-      "decision": "⌀ [推定] mcpmarket日次ランキングのみ、本環境の既存MCP構成に直撃するものは確認できず"
-    },
-    {
-      "tool": "自宅サーバー/監視/バックアップ/電源/ストレージ/ネットワーク",
-      "decided_at": "2026-11-17",
-      "decision": "⌀ [確認済] Borg/Restic/rclone・Prometheus/Grafanaいずれも既出の範囲内、新着なし"
-    },
-    {
-      "tool": "Claude Code v2.1.327 (.mcp.jsonの他キー消失修正・/export無確認上書き修正・セッション再開時メッセージ欠落修正・/statusへ壊れた設定/フック一覧追加・ExitWorktree未保存確認・サブエージェント権限設定従属化等)",
-      "decided_at": "2026-11-18",
-      "decision": "★★★ [確認済] 公式CHANGELOG.md直接確認(WebFetch)。本radar自身のクラウドスケジュールタスク運用+dot_agents/mcp.jsonおよびGmail/Calendar/Drive/Notion/Slack/Spotify等のMCPコネクタ構成に直撃する信頼性・安全性修正シリーズの最新版。自動適用で対応不要"
-    },
-    {
-      "tool": "Hyprland v0.57.2/Ghostty vt-1.0.1/niri v26.04/helix 25.07.1/jj v0.47.1/zellij v0.46.0/lazygit v0.66.3/chezmoi v2.74.1/blink.cmp v1.10.2/Tailscale v1.104.7/sheldon 0.8.5 最新版確認",
-      "decided_at": "2026-11-18",
-      "decision": "⌀ [確認済] git ls-remote --tags直接確認、いずれも11/17判定から変化なし"
-    },
     {
       "tool": "freee-mcp v0.38.2 最新版確認",
       "decided_at": "2026-11-18",
@@ -1000,6 +965,41 @@
       "tool": "Anthropic公式compactionドキュメントと二次ブログの記述の食い違い",
       "decided_at": "2026-12-17",
       "decision": "⌀ [不明/C] 未確認"
+    },
+    {
+      "tool": "Claude Code v2.1.352 → v2.1.353 (MCP skills GA化・ctrl+x d拒否ショートカット)",
+      "decided_at": "2026-12-19",
+      "decision": "⌀ [確認済] 公式CHANGELOG.md直接確認。home/dot_claude/skills/は空でplaywright/slack MCPもskill配布なし、直撃なし。自動更新で反映"
+    },
+    {
+      "tool": "弥生会計Next MCP連携",
+      "decided_at": "2026-12-19",
+      "decision": "⌀ [不明] yayoi-kk.co.jpがネットワーク許可外で直接確認不可。WebSearch上は「12月以降提供予定」のまま変化確認できず"
+    },
+    {
+      "tool": "freee/マネーフォワード/弥生 AI機能動向・一人社長向けバックオフィスSaaS",
+      "decided_at": "2026-12-19",
+      "decision": "⌀ [確認済/一部不明] freee.co.jpはネットワーク許可外。WebSearch上12月固有の新規発表確認できず、既出の範囲内"
+    },
+    {
+      "tool": "Hyprland/niri/sway/river/CachyOS/ROCm 動向",
+      "decided_at": "2026-12-19",
+      "decision": "⌀ [確認済] 12月固有の発表・方向転換を示す情報なし、既出の範囲内"
+    },
+    {
+      "tool": "lazygit/jj(jujutsu)/zellij/mise 最新版確認",
+      "decided_at": "2026-12-19",
+      "decision": "⌀ [推定] WebSearch上12月固有のリリース情報確認できず。git ls-remoteはソート不備で今回有効な差分確認に至らず"
+    },
+    {
+      "tool": "新規MCPサーバー調査",
+      "decided_at": "2026-12-19",
+      "decision": "⌀ [推定] 12月17-19日の新着で本環境の既存MCP構成に直撃する実用サーバーは確認できず"
+    },
+    {
+      "tool": "エージェント運用研究(compaction/delegation/model routing、arXiv 2612系)",
+      "decided_at": "2026-12-19",
+      "decision": "⌀ [確認済/D] 新規のA/B級知見見つからず、前回(12/17)のHarnessTaxから進展なし"
     }
   ]
 }
