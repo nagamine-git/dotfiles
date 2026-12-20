@@ -1,61 +1,6 @@
 {
-  "last_run": "2026-12-17",
+  "last_run": "2026-12-20",
   "seen": [
-    {
-      "tool": "ROCm CachyOSリポジトリ反映状況",
-      "decided_at": "2026-11-17",
-      "decision": "⌀ [不明] 7.2系パッケージの混在が続くが反映タイミング特定できず"
-    },
-    {
-      "tool": "freee/マネーフォワード/弥生 AI機能動向・一人社長向けバックオフィスSaaS",
-      "decided_at": "2026-11-17",
-      "decision": "⌀ [確認済] 11月固有の新規発表確認できず、既出動向の範囲内"
-    },
-    {
-      "tool": "Codex CLI/Antigravity CLI/Cursor",
-      "decided_at": "2026-11-17",
-      "decision": "⌀ [不明] 直近情報の日付を特定できず、本環境は未使用のため導入動機なし"
-    },
-    {
-      "tool": "新規MCPサーバー調査",
-      "decided_at": "2026-11-17",
-      "decision": "⌀ [推定] mcpmarket日次ランキングのみ、本環境の既存MCP構成に直撃するものは確認できず"
-    },
-    {
-      "tool": "自宅サーバー/監視/バックアップ/電源/ストレージ/ネットワーク",
-      "decided_at": "2026-11-17",
-      "decision": "⌀ [確認済] Borg/Restic/rclone・Prometheus/Grafanaいずれも既出の範囲内、新着なし"
-    },
-    {
-      "tool": "Claude Code v2.1.327 (.mcp.jsonの他キー消失修正・/export無確認上書き修正・セッション再開時メッセージ欠落修正・/statusへ壊れた設定/フック一覧追加・ExitWorktree未保存確認・サブエージェント権限設定従属化等)",
-      "decided_at": "2026-11-18",
-      "decision": "★★★ [確認済] 公式CHANGELOG.md直接確認(WebFetch)。本radar自身のクラウドスケジュールタスク運用+dot_agents/mcp.jsonおよびGmail/Calendar/Drive/Notion/Slack/Spotify等のMCPコネクタ構成に直撃する信頼性・安全性修正シリーズの最新版。自動適用で対応不要"
-    },
-    {
-      "tool": "Hyprland v0.57.2/Ghostty vt-1.0.1/niri v26.04/helix 25.07.1/jj v0.47.1/zellij v0.46.0/lazygit v0.66.3/chezmoi v2.74.1/blink.cmp v1.10.2/Tailscale v1.104.7/sheldon 0.8.5 最新版確認",
-      "decided_at": "2026-11-18",
-      "decision": "⌀ [確認済] git ls-remote --tags直接確認、いずれも11/17判定から変化なし"
-    },
-    {
-      "tool": "freee-mcp v0.38.2 最新版確認",
-      "decided_at": "2026-11-18",
-      "decision": "⌀ [確認済] 変化なし。プラグイン自体は無効化済みのため監視優先度低いまま"
-    },
-    {
-      "tool": "CachyOS 11月リリース",
-      "decided_at": "2026-11-18",
-      "decision": "⌀ [確認済] 11月版ISOの発表は依然未確認、直近は8月版のまま"
-    },
-    {
-      "tool": "ROCm CachyOSリポジトリ反映状況",
-      "decided_at": "2026-11-18",
-      "decision": "⌀ [不明] composable-kernel/rocm-cmake/rocm-ml-libraries等が7.1系中心で断片的な混在継続、11月固有の反映情報なし"
-    },
-    {
-      "tool": "freee/マネーフォワード/弥生 AI機能動向・一人社長向けバックオフィスSaaS",
-      "decided_at": "2026-11-18",
-      "decision": "⌀ [確認済] 11月固有の新規発表確認できず、既出動向の範囲内(freee「AIアプリコネクター」は10/29発表で観測期間外)"
-    },
     {
       "tool": "Codex CLI/Antigravity CLI/Cursor",
       "decided_at": "2026-11-18",
@@ -1000,6 +945,61 @@
       "tool": "Anthropic公式compactionドキュメントと二次ブログの記述の食い違い",
       "decided_at": "2026-12-17",
       "decision": "⌀ [不明/C] 未確認"
+    },
+    {
+      "tool": "Claude Code v2.1.352 → v2.1.353 (auto modeへのpermissions.deny/soft_deny/hard_deny事前提示・SubagentHandback経由のSubagentStopブロック修正・クラウド定期タスク21件目以降の一覧漏れ修正・定期タスク失敗時通知改善・サブエージェント作業中の誤commit/push促し修正・MCPサーバー提供skills GA化)",
+      "decided_at": "2026-12-20",
+      "decision": "★★★ [確認済] 公式CHANGELOG.md直接確認(WebFetch)。home/dot_claude/private_settings.json.tmplのautoMode.soft_deny・defaultMode: auto、home/dot_claude/hooks/executable_herdr-subagents.sh(SubagentStopフック)に直撃する変更。本radar自身の定期タスク運用(daily-tool-radar)の一覧・通知にも関わる。自動適用で対応不要だが次回以降soft_deny事前提示とSubagentStop検知の挙動を確認する価値あり"
+    },
+    {
+      "tool": "Do AI Agent Teams Earn Their Keep? What Recursive Collective Intelligence Can Take Over from Human Oversight (arXiv 2612.09314, 2026-12-06)",
+      "decided_at": "2026-12-20",
+      "decision": "[根拠A] 実運用コーディングエージェントの463人・45,471件の作業履歴をequal-budget ladder設計で単独実行と比較した観測研究。委譲は手戻り報告を約2割減らすが開発者の誘導の手間は減らさず、費用は2〜6倍で手戻り1件減に54タスク要する。前回(12/17)のHarnessTax(ベンチマーク上は正答率向上なし)と対になる実運用側の結果として推奨アクションに採用、herdr-auto-split/claude-delegateの分割閾値見直しの材料"
+    },
+    {
+      "tool": "lazygit v0.67.0 → v0.68.0",
+      "decided_at": "2026-12-20",
+      "decision": "⌀ [確認済] git ls-remote --tags直接確認、通常のマイナー版進行。リリースノート本文未確認だが重大な変化の兆候なし"
+    },
+    {
+      "tool": "chezmoi v2.74.2 → v2.75.0",
+      "decided_at": "2026-12-20",
+      "decision": "⌀ [確認済] git ls-remote --tags直接確認、公式リリースノート本文は未確認。本リポジトリのchezmoi diff→apply --dry-run運用への影響は確認できず"
+    },
+    {
+      "tool": "Hyprland/niri/jj/blink.cmp 最新版確認",
+      "decided_at": "2026-12-20",
+      "decision": "⌀ [確認済] git ls-remote --tags直接確認、いずれも12/17判定から変化なし"
+    },
+    {
+      "tool": "CachyOS 12月版ISO",
+      "decided_at": "2026-12-20",
+      "decision": "⌀ [確認済] WebSearchでも発表確認できず、直近は11月版のまま"
+    },
+    {
+      "tool": "ROCm CachyOSリポジトリ反映状況",
+      "decided_at": "2026-12-20",
+      "decision": "⌀ [不明] 前回から新規確認情報なし、継続して直接確認不可"
+    },
+    {
+      "tool": "弥生会計Next MCP連携",
+      "decided_at": "2026-12-20",
+      "decision": "⌀ [確認済] 公式ページは依然「2026年12月以降リリース予定」のまま、提供開始の一次情報は確認できず"
+    },
+    {
+      "tool": "freee/マネーフォワード/弥生 AI機能動向・一人社長向けバックオフィスSaaS",
+      "decided_at": "2026-12-20",
+      "decision": "⌀ [確認済] 12月固有の新規発表確認できず、既出の範囲内"
+    },
+    {
+      "tool": "Codex CLI/Antigravity CLI/Cursor",
+      "decided_at": "2026-12-20",
+      "decision": "⌀ [不明] 12/17〜12/20固有の新着確認できず、本環境は未使用のため導入動機なし"
+    },
+    {
+      "tool": "自宅サーバー/監視/バックアップ/電源/ストレージ/ネットワーク(Beszel/Arkeep/Vanguard Backup/duplistatus等)",
+      "decided_at": "2026-12-20",
+      "decision": "⌀ [不明] 12月固有の新着日付を確認できず、既出ツールの範囲内"
     }
   ]
 }
