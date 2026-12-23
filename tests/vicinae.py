@@ -108,6 +108,7 @@ class VicinaeConfig(unittest.TestCase):
                 cfg = self.load_jsonc(render((VICINAE_DIR / "chezmoi.jsonc.tmpl").read_text(), hostname))
                 self.assertIs(cfg["telemetry"]["system_info"], False)
                 self.assertIs(cfg["input_server"]["enabled"], False)
+                self.assertIs(cfg["providers"]["files"]["preferences"]["autoIndexing"], False)
 
     @unittest.skipUnless(CHEZMOI, "chezmoi が必要")
     def test_power_programs_are_single_paths(self):

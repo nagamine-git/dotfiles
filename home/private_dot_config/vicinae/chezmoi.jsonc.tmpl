@@ -21,6 +21,8 @@
   // customProgram には引数の無いスクリプトの絶対パスだけを書く。Vicinae v0.29.2 は $SHELL -c で
   // 実行するが、シェルを通さずに分割する実装に変わっても、引用符や ~ の扱いに左右されない
   "providers": {
+    // ファイル索引を止める。ホーム全体を数え直し続け、起動 7 時間で 26GB を書いた (2026-12-23)。ファイル検索は使えなくなる
+    "files": { "preferences": { "autoIndexing": false } },
     "power": {
       "entrypoints": {
         // 既定は logind の LockSession で、ロックは hypridle の lock_cmd 任せ。
