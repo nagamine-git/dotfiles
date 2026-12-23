@@ -118,6 +118,8 @@ trivy
 snapper
 snap-pac
 grub-btrfs
+# grub-btrfsd が使う (grub-btrfs の任意の依存なので、書かないと入らない)
+inotify-tools
 restic
 
 # Rust 製開発ツール (prek-bin は AUR。ソースビルドの prek は pacman の rust を引き込み rustup と衝突する)

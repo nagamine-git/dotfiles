@@ -1,0 +1,7 @@
+{{- if eq .chezmoi.os "linux" -}}
+#!/usr/bin/env bash
+# 復元用の起動メニューと本体の時計。直しても 20-system の全体が再実行されないように分けてある。
+# 中身が変わったときだけ再実行する: {{ include (joinPath .chezmoi.workingTree "system/boot-menu-and-clock.sh") | sha256sum }}
+set -eu
+sudo bash "{{ .chezmoi.workingTree }}/system/boot-menu-and-clock.sh" || echo "⚠ 起動メニューか本体の時計に残りがある (継続)"
+{{ end -}}
