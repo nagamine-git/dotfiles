@@ -1,0 +1,6 @@
+# ユーザー側の systemd にはこの target がなく、After/Wants=network-online.target と書いても待たずに始まる。
+# つながらなくても Wants なので、待ち時間が切れたら各サービスは始まる
+[Unit]
+Description=ネットワークにつながった (ユーザーのサービス用)
+Wants=NetworkManager-wait-online.service
+After=NetworkManager-wait-online.service

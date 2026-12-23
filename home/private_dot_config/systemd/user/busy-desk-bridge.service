@@ -1,5 +1,7 @@
 [Unit]
 Description=Busy Desk herdr bridge
+Wants=network-online.target
+After=network-online.target
 ConditionPathExists=%h/.config/agents/busy-desk.env
 ConditionPathExists=%h/ghq/github.com/nagamine-git/busybar-desk/config.json
 # 失敗が続いても際限なく再起動しない。10 分間の起動が 5 回を超えたら止める

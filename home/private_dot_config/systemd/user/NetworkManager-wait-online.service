@@ -1,0 +1,9 @@
+# システム側の同名の unit と同じ待ち方。-s が無いと、インターネットより先につながる BUSY Bar の USB だけで
+# 「つながった」と答えてしまう (am5-itx の起動の記録で 6 秒早い)
+[Unit]
+Description=NetworkManager の接続を待つ (最長 60 秒)
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/nm-online -s -q -t 60
