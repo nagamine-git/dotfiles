@@ -1,46 +1,6 @@
 {
-  "last_run": "2026-12-17",
+  "last_run": "2026-12-24",
   "seen": [
-    {
-      "tool": "ROCm CachyOSリポジトリ反映状況",
-      "decided_at": "2026-11-17",
-      "decision": "⌀ [不明] 7.2系パッケージの混在が続くが反映タイミング特定できず"
-    },
-    {
-      "tool": "freee/マネーフォワード/弥生 AI機能動向・一人社長向けバックオフィスSaaS",
-      "decided_at": "2026-11-17",
-      "decision": "⌀ [確認済] 11月固有の新規発表確認できず、既出動向の範囲内"
-    },
-    {
-      "tool": "Codex CLI/Antigravity CLI/Cursor",
-      "decided_at": "2026-11-17",
-      "decision": "⌀ [不明] 直近情報の日付を特定できず、本環境は未使用のため導入動機なし"
-    },
-    {
-      "tool": "新規MCPサーバー調査",
-      "decided_at": "2026-11-17",
-      "decision": "⌀ [推定] mcpmarket日次ランキングのみ、本環境の既存MCP構成に直撃するものは確認できず"
-    },
-    {
-      "tool": "自宅サーバー/監視/バックアップ/電源/ストレージ/ネットワーク",
-      "decided_at": "2026-11-17",
-      "decision": "⌀ [確認済] Borg/Restic/rclone・Prometheus/Grafanaいずれも既出の範囲内、新着なし"
-    },
-    {
-      "tool": "Claude Code v2.1.327 (.mcp.jsonの他キー消失修正・/export無確認上書き修正・セッション再開時メッセージ欠落修正・/statusへ壊れた設定/フック一覧追加・ExitWorktree未保存確認・サブエージェント権限設定従属化等)",
-      "decided_at": "2026-11-18",
-      "decision": "★★★ [確認済] 公式CHANGELOG.md直接確認(WebFetch)。本radar自身のクラウドスケジュールタスク運用+dot_agents/mcp.jsonおよびGmail/Calendar/Drive/Notion/Slack/Spotify等のMCPコネクタ構成に直撃する信頼性・安全性修正シリーズの最新版。自動適用で対応不要"
-    },
-    {
-      "tool": "Hyprland v0.57.2/Ghostty vt-1.0.1/niri v26.04/helix 25.07.1/jj v0.47.1/zellij v0.46.0/lazygit v0.66.3/chezmoi v2.74.1/blink.cmp v1.10.2/Tailscale v1.104.7/sheldon 0.8.5 最新版確認",
-      "decided_at": "2026-11-18",
-      "decision": "⌀ [確認済] git ls-remote --tags直接確認、いずれも11/17判定から変化なし"
-    },
-    {
-      "tool": "freee-mcp v0.38.2 最新版確認",
-      "decided_at": "2026-11-18",
-      "decision": "⌀ [確認済] 変化なし。プラグイン自体は無効化済みのため監視優先度低いまま"
-    },
     {
       "tool": "CachyOS 11月リリース",
       "decided_at": "2026-11-18",
@@ -1000,6 +960,46 @@
       "tool": "Anthropic公式compactionドキュメントと二次ブログの記述の食い違い",
       "decided_at": "2026-12-17",
       "decision": "⌀ [不明/C] 未確認"
+    },
+    {
+      "tool": "Claude Code v2.1.352 → v2.1.358",
+      "decided_at": "2026-12-24",
+      "decision": "★★★ [確認済] MCPサーバースキルGA(2.1.353)・auto mode誤検知修正多数・SubagentStopフック変更はherdr-subagents.shに非該当と確認。推奨アクション採用"
+    },
+    {
+      "tool": "chezmoi v2.74.2 → v2.75.0 (JSONC向けテンプレート関数: parseJsonc/patchJsonc/formatJsonc等)",
+      "decided_at": "2026-12-24",
+      "decision": "★★ [確認済] private_dot_config/vicinae/chezmoi.jsonc.tmplのcreate_限定運用を緩められる可能性。移行コスト中、急ぐ理由なし。推奨アクション採用"
+    },
+    {
+      "tool": "lazygit v0.67.0 → v0.68.0 (blame機能・全コミット読み込み・クリップボードコピー)",
+      "decided_at": "2026-12-24",
+      "decision": "★★ [確認済] pacman管理の既導入ツールの機能拡張、移行コスト低。推奨アクション採用"
+    },
+    {
+      "tool": "Ghostty バージョン追跡の訂正 (vt-*タグ系列ではなくv*系列が正、実際の最新はv1.4.0 2026-10-27)",
+      "decided_at": "2026-12-24",
+      "decision": "[訂正・確認済] 従来vt-1.0.2を追っていたのは誤り。次回からv*系列で追跡"
+    },
+    {
+      "tool": "freee公式MCPページ (freee.co.jp/ai/mcp/)",
+      "decided_at": "2026-12-24",
+      "decision": "⌀ [不明] ネットワーク許可外でWebFetch直接確認不可、既存OSS版freee-mcpとの関係・公開時期とも未確認、次回アクセス許可の上で要確認"
+    },
+    {
+      "tool": "Codex CLI rust-v0.179.0 / Antigravity CLI v1.6.0-v1.6.1 / Gemini CLI v0.74.1 (2026年12月中旬)",
+      "decided_at": "2026-12-24",
+      "decision": "⌀ [推定、非公式トラッカー基準] 本環境未使用のため導入動機なし"
+    },
+    {
+      "tool": "MiniMax Code: Harness Engineering for Agent Efficiency (arXiv 2612.13801)",
+      "decided_at": "2026-12-24",
+      "decision": "⌀ [C] 観察的比較でablationではないと情報源が明記、提案の根拠にしない"
+    },
+    {
+      "tool": "Does Training-Free Delegation Improve Cost Efficiency in Multi-Agent SE Systems? (arXiv 2612.02273)",
+      "decided_at": "2026-12-24",
+      "decision": "⌀ [C/D] 提出日・方法の詳細とも未確認、確度不足"
     }
   ]
 }
