@@ -109,6 +109,15 @@ class RefusalSwitch(unittest.TestCase):
                      [[user("a"), claude("I can't help with that, but " + "x" * 3000)]] * 2):
             self.assertEqual(self.run_pi(runs)["selects"], [], runs)
 
+    def test_openai_cyber_flags_count_and_sol_is_not_offered_after_sol_itself_was_flagged(self):
+        flag = "This content was flagged for possible cybersecurity risk. If this seems wrong, try rephrasing your request."
+        out = self.run_pi([[user("a"), claude(stop="error", error=flag, provider="openai") | {"model": "gpt-6.2-sol"}],
+                           [user("b"), HARD]], pick=0)
+        self.assertEqual(out["models"], ["openai/gpt-6-sol"])
+        out = self.run_pi([[user("a"), HARD], [user("b"), claude(stop="error", error=flag, provider="openai") | {"model": "gpt-6-sol"}]], pick=0)
+        self.assertEqual(len(out["selects"][0]["options"]), 2)
+        self.assertEqual(out["models"], ["ollama/huihui_ai/Qwen4-abliterated:35b-a3b-UD-Q3_K_XL"])
+
     def test_missing_login_is_reported_and_nothing_is_sent(self):
         out = self.run_pi([[user("a"), HARD], [user("b"), HARD]], pick=0, auth=False)
         self.assertEqual((out["sent"], out["notes"]), ([], ["error"]))

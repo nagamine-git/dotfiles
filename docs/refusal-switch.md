@@ -1,6 +1,6 @@
 # Claude が拒否したときの切り替え
 
-Pi で Claude が 2 回続けて拒否すると、選択肢が出る。本人が選んだときだけ、そのモデルに切り替えて同じ依頼を送り直す。黙って切り替えることはない。本人の承認は 2026-12-28。拡張は `home/dot_pi/agent/extensions/refusal-switch.ts`、試験は `tests/pi-refusal-switch.py`。
+Pi で 2 回続けて拒否されると、選択肢が出る。本人が選んだときだけ、そのモデルに切り替えて同じ依頼を送り直す。黙って切り替えることはない。本人の承認は 2026-12-28。拡張は `home/dot_pi/agent/extensions/refusal-switch.ts`、試験は `tests/pi-refusal-switch.py`。
 
 | 選択肢 | モデル | 費用 |
 |---|---|---|
@@ -12,7 +12,10 @@ Pi で Claude が 2 回続けて拒否すると、選択肢が出る。本人が
 
 - claude-code が返す `The model refused to complete the request` (Anthropic の refusal 停止)。
 - 2,000 字未満の返答で、「I can't help」「お手伝いできません」などと断っているもの。
-- 対象は claude-code の返答だけ。間に普通の返答が一つ挟まると、回数は 0 に戻る。
+- 上の 2 つは claude-code の返答だけを対象にする。
+- OpenAI の `This content was flagged for possible cybersecurity risk` は、どのモデルから返っても数える。Decision Auto が選ぶ `gpt-6.2-sol` や Astra は Daybreak に対応しておらず、先にここで止まる (2026-12-28 に実際に起きた)。
+- 止められたのが既に `gpt-6-sol` (Daybreak Blue) なら、選択肢はローカルのモデルだけにする。
+- 間に普通の返答が一つ挟まると、回数は 0 に戻る。
 
 ## Daybreak Blue
 
