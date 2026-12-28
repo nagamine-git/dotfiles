@@ -33,6 +33,7 @@ Pi で 2 回続けて拒否されると、選択肢が出る。本人が選ん�
 - Qwen4-35B-A3B を abliteration したもの (Apache-2.0)。3bit の動的量子化で 32GB。
 - 4bit の版 (36GB) は、am5 の空きメモリ (約 41GB) と過去の OOM 再起動を考えて見送った。
 - 登録は `home/dot_pi/agent/models.json`。Decision Auto の候補には入らない。
-- パッケージ版の `ollama` は CPU 専用。GPU で動かすには `ollama-rocm` か `ollama-vulkan` が要る。
+- am5-itx は `ollama-vulkan` で 9070XT を使う (2026-12-29 から)。VRAM 16GB に載らない分は CPU で動き、`ollama ps` では 53%/47% (CPU/GPU) と出る。
+- 2026-12-29 の実測 (CPU のみ → Vulkan): 生成は 26 → 78〜81 tok/s。入力は 12,024 トークンを 22.9 秒で読んだ (525 tok/s)。Pi から呼んで最初の返事までは 56 → 14 秒。計測中に GPU のリセットは起きなかった。
 
 戻すときは、`/model` か Ctrl+P で Decision Auto を選ぶ。

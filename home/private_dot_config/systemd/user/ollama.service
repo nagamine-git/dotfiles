@@ -5,7 +5,7 @@ Description=Ollama (Pi が Claude の拒否時に本人の選択で使うロー�
 # pacman の ollama。/usr/local/bin の古い手動版 (0.20.3) は Qwen4 を読めない
 ExecStart=/usr/bin/ollama serve
 Environment=OLLAMA_HOST=127.0.0.1:11434
-# Pi のシステムプロンプトが既定の文脈長に収まらない (models.json の contextWindow と合わせる。64k で常駐 31GB、CPU のみ)
+# Pi のシステムプロンプトが既定の文脈長に収まらない (models.json の contextWindow と合わせる。64k。am5 は ollama-vulkan で GPU と CPU に分けて載る)
 Environment=OLLAMA_CONTEXT_LENGTH=65536
 Restart=on-failure
 RestartSec=30
