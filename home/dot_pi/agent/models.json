@@ -1,0 +1,14 @@
+{
+  "providers": {
+    // Claude が拒否したときに本人が選ぶローカルの abliterated モデル (extensions/refusal-switch.ts)。Decision Auto の候補には入らない。
+    "ollama": {
+      "baseUrl": "http://127.0.0.1:11434/v1",
+      "api": "openai-completions",
+      "apiKey": "ollama",
+      "models": [
+        { "id": "huihui_ai/Qwen4-abliterated:35b-a3b-UD-Q3_K_XL", "name": "Qwen4 35B-A3B abliterated (local)",
+          "reasoning": true, "contextWindow": 65536, "maxTokens": 16384 }
+      ]
+    }
+  }
+}

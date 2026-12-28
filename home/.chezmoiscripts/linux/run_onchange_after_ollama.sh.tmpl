@@ -1,0 +1,9 @@
+{{ if eq .chezmoi.os "linux" -}}
+#!/usr/bin/env bash
+# Pi のローカル abliterated モデル用の Ollama。Pi と pacman の ollama があるホストだけで有効にする。
+# unit: {{ include "private_dot_config/systemd/user/ollama.service" | sha256sum }}
+set -eu
+[ -d "$HOME/.pi/agent" ] && [ -x /usr/bin/ollama ] || exit 0
+systemctl --user daemon-reload
+systemctl --user enable --now ollama.service
+{{ end -}}
