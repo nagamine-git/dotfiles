@@ -20,22 +20,29 @@ NODE = shutil.which("node")
 
 HARNESS = '''
 const s = JSON.parse(process.argv[2]);
-const handlers = {}, out = { selects: [], models: [], thinking: [], sent: [], notes: [], payloads: [] };
+let handlers = {}, loads = 0;
+const out = { selects: [], models: [], thinking: [], sent: [], notes: [], payloads: [] };
 const pi = {
   on: (name, fn) => { (handlers[name] ??= []).push(fn); },
   setModel: async (m) => { out.models.push(m.provider + "/" + m.id); return s.auth !== false; },
   setThinkingLevel: (l) => out.thinking.push(l),
   sendUserMessage: (c) => out.sent.push(c),
 };
-(await import("./refusal-switch.ts")).default(pi);
+// A reload (or a new Pi process, as Orca starts) gives a fresh instance that only has the session file.
+const load = async () => { handlers = {}; (await import("./refusal-switch.ts?" + loads++)).default(pi); };
+await load();
+const branch = [];
 const ctx = {
   hasUI: s.ui !== false,
   ui: { select: async (title, options) => { out.selects.push({ title, options }); return options[s.pick ?? 99]; },
         notify: (msg, level) => out.notes.push(level) },
   modelRegistry: { find: (provider, id) => ({ provider, id }) },
+  sessionManager: { getBranch: () => branch },
 };
 const fire = async (name, event) => { let r; for (const fn of handlers[name] ?? []) r = await fn(event, ctx); return r; };
 for (const run of s.runs) {
+  if (s.reload) await load();
+  for (const message of run) branch.push({ type: "message", message });
   await fire("agent_end", { type: "agent_end", messages: run });
   await fire("agent_settled", { type: "agent_settled", aborted: false });
 }
@@ -92,6 +99,14 @@ class RefusalSwitch(unittest.TestCase):
         self.assertEqual(out["models"], ["openai/gpt-6-sol"])
         self.assertEqual(out["thinking"], ["max"])
         self.assertEqual(out["sent"], [[{"type": "text", "text": "b"}]])
+
+    def test_a_reload_or_new_process_between_the_refusals_still_counts_both(self):
+        out = self.run_pi([[user("a"), HARD], [user("b"), HARD]], pick=0, reload=True)
+        self.assertEqual((len(out["selects"]), out["models"]), (1, ["openai/gpt-6-sol"]))
+
+    def test_after_asking_once_the_same_refusals_do_not_ask_again(self):
+        out = self.run_pi([[user("a"), HARD], [user("b"), HARD], []], pick=2)
+        self.assertEqual(len(out["selects"]), 1)
 
     def test_local_choice_uses_the_ollama_model(self):
         out = self.run_pi([[user("a"), HARD], [user("b"), HARD]], pick=1)

@@ -12,22 +12,22 @@ const refused = (m: any) => m?.role === "assistant" && (/flagged for possible cy
   || m.provider === "claude-code" && (m.stopReason === "refusal" || /refused/i.test(m.errorMessage ?? "")
   || m.stopReason === "stop" && text(m).length < 2000 && SOFT.test(text(m))));
 
+// The last reply of each user turn, read from the session: a reload or a new Pi process (Orca starts them) keeps the count.
+const turns = (branch: any[]) => branch.filter(x => x.type === "message").map(x => x.message).reduce((t: any[], m: any) =>
+  m.role === "user" ? [...t, { prompt: m.content }] : (m.role === "assistant" && t.length && (t.at(-1).reply = m), t), []);
+
 export default function (pi: ExtensionAPI) {
-  let streak = 0, prompt: any, last: any;
+  let asked: any;
   // Only gpt-6-sol takes the access program; other models answer 403 (checked 2026-12-28). Responses payloads only.
   pi.on("before_provider_request", (e: any) => {
     const p = e.payload;
     return p?.model === SOL.id && Array.isArray(p.input) ? { ...p, access_programs: { cyber: "daybreak_blue" } } : undefined;
   });
-  pi.on("agent_end", (e: any) => {
-    const messages: any[] = e.messages ?? [];
-    prompt = messages.findLast(m => m.role === "user")?.content ?? prompt;
-    streak = refused(last = messages.findLast(m => m.role === "assistant")) ? streak + 1 : 0;
-  });
   pi.on("agent_settled", async (e: any, ctx: any) => {
-    if (e.aborted || streak < 2 || !ctx.hasUI || !prompt) return;
-    streak = 0;
-    const targets = last?.model === SOL.id ? [LOCAL] : [SOL, LOCAL]; // Sol with Daybreak already said no
+    const two = turns(ctx.sessionManager?.getBranch?.() ?? []).slice(-2), last = two[1]?.reply;
+    if (e.aborted || !ctx.hasUI || two.length < 2 || !two.every(t => refused(t.reply)) || asked === last) return;
+    asked = last;
+    const targets = last.model === SOL.id ? [LOCAL] : [SOL, LOCAL]; // Sol with Daybreak already said no
     const pick = await ctx.ui.select("2 回続けて拒否されました。別のモデルで同じ依頼を送り直しますか？", [...targets.map(x => x.label), "送り直さない"]);
     const t = targets.find(x => x.label === pick);
     if (!t) return;
@@ -35,6 +35,6 @@ export default function (pi: ExtensionAPI) {
     if (!model || !(await pi.setModel(model))) return ctx.ui.notify(`${t.label} を使えません (ログインか Ollama の起動を確認)`, "error");
     pi.setThinkingLevel(t.thinking);
     ctx.ui.notify(`${t.label} に切り替えました。Decision Auto へ戻すには /model か Ctrl+P。`, "info");
-    pi.sendUserMessage(prompt);
+    pi.sendUserMessage(two[1].prompt);
   });
 }

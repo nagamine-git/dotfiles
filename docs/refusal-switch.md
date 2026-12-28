@@ -16,6 +16,7 @@ Pi で 2 回続けて拒否されると、選択肢が出る。本人が選ん�
 - OpenAI の `This content was flagged for possible cybersecurity risk` は、どのモデルから返っても数える。Decision Auto が選ぶ `gpt-6.2-sol` や Astra は Daybreak に対応しておらず、先にここで止まる (2026-12-28 に実際に起きた)。
 - 止められたのが既に `gpt-6-sol` (Daybreak Blue) なら、選択肢はローカルのモデルだけにする。
 - 間に普通の返答が一つ挟まると、回数は 0 に戻る。
+- 回数はセッションの履歴から数える。拡張の読み込み直し (`/auto-reload-now`) や、Orca が Pi のプロセスを立て直しても数え続ける。メモリで数えていた最初の版は、2026-12-28 に Orca でこれが原因で出なかった。
 
 ## Daybreak Blue
 
