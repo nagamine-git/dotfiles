@@ -6,8 +6,8 @@
 # key is put in Pi's environment, so commands run by Pi's bash tool cannot read
 # one with `env`. Keys inherited from the caller are dropped for the same reason.
 #
-# OpenRouter (an external, pay-per-use model router) stays off unless
-# PI_JEV_ALLOW_OPENROUTER=1. Only then is OPENROUTER_API_KEY resolved from the
+# OpenRouter for all its models stays off unless PI_JEV_ALLOW_OPENROUTER=1 (refusal-switch.ts
+# reads its own key per request for Mistral 5 Flash only). Then OPENROUTER_API_KEY is resolved from the
 # Agents vault via op-agent into Pi's environment, where Pi's provider reads it;
 # tool commands of that run can read it too. Keys are resolved into the process
 # environment (not through `op run`, whose output masking would corrupt Pi's

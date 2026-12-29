@@ -23,7 +23,7 @@ export default function (pi: ExtensionAPI) {
   };
   pi.on("input", async (e: any, ctx: any) => {
     if (e.source === "extension" || e.streamingBehavior) return;
-    const security = SECURITY.test(e.text ?? "");
+    const security = SECURITY.test(e.text ?? ""); if (!CHAIN.some(t => t.id === ctx.model?.id)) home = undefined; // the owner chose another model
     if (home && !security && (await pi.setModel(home.model))) { pi.setThinkingLevel(home.thinking); home = undefined; }
     else if (!home && security && ["decision", "jev"].includes(ctx.model?.provider) && ctx.model?.id === "auto") await move(0, ctx, "セキュリティの依頼");
   });

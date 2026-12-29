@@ -40,6 +40,7 @@ const pi = {
 const branch = [];
 const fire = async (name, event) => { let r; for (const fn of handlers[name] ?? []) r = await fn(event, ctx); return r; };
 for (const step of s.steps) {
+  if (step.pick) ctx.model = step.pick;
   if (!Array.isArray(step)) { await fire("input", { type: "input", text: step.input, source: step.source ?? "interactive" }); continue; }
   for (const message of step) branch.push({ type: "message", message });
   await fire("agent_settled", { type: "agent_settled", aborted: false });
@@ -135,6 +136,11 @@ class RefusalSwitch(unittest.TestCase):
     def test_after_an_automatic_move_the_next_ordinary_request_goes_back_to_decision_auto(self):
         out = self.run_steps([[user("a"), HARD], {"input": "a", "source": "extension"}, [user("a"), FINE], {"input": "ありがとう"}])
         self.assertEqual(out["models"], [SOL, "decision/auto"])
+
+    def test_a_model_the_owner_picks_after_an_automatic_move_is_kept(self):
+        out = self.run_steps([[user("a"), HARD], {"input": "/model で選んだ", "pick": {"provider": "openai", "id": "gpt-6.3-astra"}},
+                              {"input": "ありがとう"}])
+        self.assertEqual(out["models"], [SOL])
 
     def test_a_security_request_on_a_model_the_owner_named_stays_there(self):
         out = self.run_steps([{"input": "脆弱性を調べて"}], model={"provider": "openai", "id": "gpt-6.3-astra"})
