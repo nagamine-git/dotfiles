@@ -1,6 +1,16 @@
 {
   "providers": {
-    // Claude が拒否したときに本人が選ぶローカルの abliterated モデル (extensions/refusal-switch.ts)。Decision Auto の候補には入らない。
+    // 拒否されたときの切り替え先 (extensions/refusal-switch.ts)。Decision Auto の候補には入らない。
+    // OpenRouter は従量課金 (本人の承認 2026-12-29)。キーは環境変数に置かず、送るたびに Agents vault から読む。
+    "openrouter-cyber": {
+      "baseUrl": "https://openrouter.ai/api/v1",
+      "api": "openai-completions",
+      "apiKey": "!op-agent read op://Agents/sjtdismqty77cjl7edxlbdbtki/password",
+      "models": [
+        { "id": "mistralai/mistral-5-flash", "name": "Mistral 5 Flash (OpenRouter)", "reasoning": true,
+          "contextWindow": 1048576, "maxTokens": 32768, "cost": { "input": 0.084, "output": 0.24, "cacheRead": 0, "cacheWrite": 0 } }
+      ]
+    },
     "ollama": {
       "baseUrl": "http://127.0.0.1:11434/v1",
       "api": "openai-completions",

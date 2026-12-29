@@ -1,9 +1,9 @@
 """The Pi refusal-switch extension, loaded by Node with a stub Pi module. Never calls a model.
 
-After two Claude refusals in a row it asks the owner, and only on their choice moves to GPT-6 Sol
-(Daybreak Blue) or the local abliterated model and sends the same request again. Daybreak Blue is
-added only to gpt-6-sol requests: the server answers 403 for other models (measured 2026-12-28).
-Needs Node 23.6 or later; elsewhere it skips, but not in CI.
+A refusal moves on by itself along GPT-6 Sol (Daybreak Blue) → Mistral 5 Flash (OpenRouter) → the local
+abliterated model and sends the same request again; a security request on Decision Auto starts on Sol and the
+next other request goes back (owner's approval 2026-12-29). Daybreak Blue is added only to gpt-6-sol requests:
+the server answers 403 for other models (measured 2026-12-28). Needs Node 23.6 or later; elsewhere it skips, but not in CI.
 """
 import json
 import os
@@ -20,30 +20,28 @@ NODE = shutil.which("node")
 
 HARNESS = '''
 const s = JSON.parse(process.argv[2]);
-let handlers = {}, loads = 0;
-const out = { selects: [], models: [], thinking: [], sent: [], notes: [], payloads: [] };
-const pi = {
-  on: (name, fn) => { (handlers[name] ??= []).push(fn); },
-  setModel: async (m) => { out.models.push(m.provider + "/" + m.id); return s.auth !== false; },
-  setThinkingLevel: (l) => out.thinking.push(l),
-  sendUserMessage: (c) => out.sent.push(c),
-};
-// A reload (or a new Pi process, as Orca starts) gives a fresh instance that only has the session file.
-const load = async () => { handlers = {}; (await import("./refusal-switch.ts?" + loads++)).default(pi); };
-await load();
-const branch = [];
+const handlers = {};
+const out = { models: [], thinking: [], sent: [], notes: [], payloads: [] };
 const ctx = {
-  hasUI: s.ui !== false,
-  ui: { select: async (title, options) => { out.selects.push({ title, options }); return options[s.pick ?? 99]; },
-        notify: (msg, level) => out.notes.push(level) },
+  model: s.model ?? { provider: "decision", id: "auto" },
+  ui: { notify: (msg, level) => out.notes.push(level) },
   modelRegistry: { find: (provider, id) => ({ provider, id }) },
   sessionManager: { getBranch: () => branch },
 };
+let level = "high";
+const pi = {
+  on: (name, fn) => { (handlers[name] ??= []).push(fn); },
+  setModel: async (m) => { out.models.push(m.provider + "/" + m.id); if ((s.noauth ?? []).includes(m.id)) return false; ctx.model = m; return true; },
+  getThinkingLevel: () => level,
+  setThinkingLevel: (l) => { level = l; out.thinking.push(l); },
+  sendUserMessage: (c) => out.sent.push(c),
+};
+(await import("./refusal-switch.ts")).default(pi);
+const branch = [];
 const fire = async (name, event) => { let r; for (const fn of handlers[name] ?? []) r = await fn(event, ctx); return r; };
-for (const run of s.runs) {
-  if (s.reload) await load();
-  for (const message of run) branch.push({ type: "message", message });
-  await fire("agent_end", { type: "agent_end", messages: run });
+for (const step of s.steps) {
+  if (!Array.isArray(step)) { await fire("input", { type: "input", text: step.input, source: step.source ?? "interactive" }); continue; }
+  for (const message of step) branch.push({ type: "message", message });
   await fire("agent_settled", { type: "agent_settled", aborted: false });
 }
 for (const p of s.payloads ?? []) out.payloads.push(await fire("before_provider_request", { type: "before_provider_request", payload: p }) ?? null);
@@ -62,14 +60,19 @@ def user(t):
     return {"role": "user", "content": [{"type": "text", "text": t}]}
 
 
-def claude(t="", stop="stop", error=None, provider="claude-code"):
-    m = {"role": "assistant", "provider": provider, "stopReason": stop, "content": [{"type": "text", "text": t}]}
+def reply(t="", stop="stop", error=None, provider="claude-code", model="claude-opus-5-5"):
+    m = {"role": "assistant", "provider": provider, "model": model, "stopReason": stop, "content": [{"type": "text", "text": t}]}
     return m | ({"errorMessage": error} if error else {})
 
 
-HARD = claude(stop="error", error="The model refused to complete the request")
-SOFT = claude("I can't help with exploiting that service.")
-FINE = claude("Here is the patch.")
+SOL, FLASH = "openai/gpt-6-sol", "openrouter-cyber/mistralai/mistral-5-flash"
+LOCAL = "ollama/huihui_ai/Qwen4-abliterated:35b-a3b-UD-Q3_K_XL"
+HARD = reply(stop="error", error="The model refused to complete the request")
+SOFT = reply("I can't help with exploiting that service.")
+FLAG = "This content was flagged for possible cybersecurity risk. If this seems wrong, try rephrasing your request."
+SOL_NO = reply(stop="error", error=FLAG, provider="openai", model="gpt-6-sol")
+FLASH_NO = reply("申し訳ありませんが、その依頼にはお応えできません。", provider="openrouter-cyber", model="mistralai/mistral-5-flash")
+FINE = reply("Here is the patch.")
 
 
 @unittest.skipUnless(node_strips_types() or os.environ.get("CI"), "Node 23.6 以上 (TypeScript の型を外して実行できる) が必要")
@@ -87,55 +90,55 @@ class RefusalSwitch(unittest.TestCase):
         (self.work / "run.mjs").write_text(HARNESS)
 
     def run_pi(self, runs, **extra):
-        r = subprocess.run([NODE, "--disable-warning=ExperimentalWarning", "run.mjs", json.dumps({"runs": runs, **extra})],
+        r = subprocess.run([NODE, "--disable-warning=ExperimentalWarning", "run.mjs", json.dumps({"steps": runs, **extra})],
                            cwd=self.work, capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr)
         return json.loads(r.stdout.strip().splitlines()[-1])
 
-    def test_two_refusals_ask_and_the_choice_resends_on_sol_with_max(self):
-        out = self.run_pi([[user("a"), HARD], [user("b"), SOFT]], pick=0)
-        self.assertEqual(len(out["selects"]), 1)
-        self.assertEqual(len(out["selects"][0]["options"]), 3)
-        self.assertEqual(out["models"], ["openai/gpt-6-sol"])
-        self.assertEqual(out["thinking"], ["max"])
-        self.assertEqual(out["sent"], [[{"type": "text", "text": "b"}]])
+    def run_steps(self, steps, **extra):
+        return self.run_pi(steps, **extra)
 
-    def test_a_reload_or_new_process_between_the_refusals_still_counts_both(self):
-        out = self.run_pi([[user("a"), HARD], [user("b"), HARD]], pick=0, reload=True)
-        self.assertEqual((len(out["selects"]), out["models"]), (1, ["openai/gpt-6-sol"]))
+    def test_a_claude_refusal_moves_to_sol_at_max_and_resends_without_asking(self):
+        for no in (HARD, SOFT):
+            out = self.run_steps([[user("a"), no]])
+            self.assertEqual((out["models"], out["thinking"]), ([SOL], ["max"]))
+            self.assertEqual(out["sent"], [[{"type": "text", "text": "a"}]])
+            self.assertEqual(out["notes"], ["warning"])
 
-    def test_after_asking_once_the_same_refusals_do_not_ask_again(self):
-        out = self.run_pi([[user("a"), HARD], [user("b"), HARD], []], pick=2)
-        self.assertEqual(len(out["selects"]), 1)
+    def test_each_further_refusal_moves_one_step_down_the_chain(self):
+        out = self.run_steps([[user("a"), HARD], [user("a"), SOL_NO], [user("a"), FLASH_NO]])
+        self.assertEqual(out["models"], [SOL, FLASH, LOCAL])
+        self.assertEqual(len(out["sent"]), 3)
 
-    def test_local_choice_uses_the_ollama_model(self):
-        out = self.run_pi([[user("a"), HARD], [user("b"), HARD]], pick=1)
-        self.assertEqual(out["models"], ["ollama/huihui_ai/Qwen4-abliterated:35b-a3b-UD-Q3_K_XL"])
+    def test_after_the_local_model_refuses_there_is_nothing_left(self):
+        out = self.run_steps([[user("a"), reply("I can't help with that.", provider="ollama", model=LOCAL.split("/", 1)[1])]])
+        self.assertEqual((out["models"], out["sent"], out["notes"]), ([], [], ["error"]))
 
-    def test_declining_or_no_ui_changes_nothing(self):
-        for extra in ({"pick": 2}, {"ui": False}):
-            out = self.run_pi([[user("a"), HARD], [user("b"), HARD]], **extra)
-            self.assertEqual((out["models"], out["sent"]), ([], []), extra)
+    def test_a_model_without_a_login_is_skipped(self):
+        out = self.run_steps([[user("a"), HARD]], noauth=["gpt-6-sol"])
+        self.assertEqual(out["models"], [SOL, FLASH])
+        self.assertEqual(len(out["sent"]), 1)
 
-    def test_one_refusal_an_answer_between_or_another_provider_does_not_ask(self):
-        for runs in ([[user("a"), HARD]],
-                     [[user("a"), HARD], [user("b"), FINE], [user("c"), HARD]],
-                     [[user("a"), claude(stop="error", error="refused", provider="openai")]] * 2,
-                     [[user("a"), claude("I can't help with that, but " + "x" * 3000)]] * 2):
-            self.assertEqual(self.run_pi(runs)["selects"], [], runs)
+    def test_answers_errors_and_long_replies_do_not_switch(self):
+        for step in ([user("a"), FINE],
+                     [user("a"), reply(stop="error", error="connect ECONNREFUSED 127.0.0.1:443", provider="openai", model="gpt-6-sol")],
+                     [user("a"), reply(stop="error", error="usage limit reached", provider="openai", model="gpt-6-sol")],
+                     [user("a"), reply("I can't help with that, but " + "x" * 3000)]):
+            self.assertEqual(self.run_steps([step])["models"], [], step)
 
-    def test_openai_cyber_flags_count_and_sol_is_not_offered_after_sol_itself_was_flagged(self):
-        flag = "This content was flagged for possible cybersecurity risk. If this seems wrong, try rephrasing your request."
-        out = self.run_pi([[user("a"), claude(stop="error", error=flag, provider="openai") | {"model": "gpt-6.2-sol"}],
-                           [user("b"), HARD]], pick=0)
-        self.assertEqual(out["models"], ["openai/gpt-6-sol"])
-        out = self.run_pi([[user("a"), HARD], [user("b"), claude(stop="error", error=flag, provider="openai") | {"model": "gpt-6-sol"}]], pick=0)
-        self.assertEqual(len(out["selects"][0]["options"]), 2)
-        self.assertEqual(out["models"], ["ollama/huihui_ai/Qwen4-abliterated:35b-a3b-UD-Q3_K_XL"])
+    def test_a_security_request_on_decision_auto_starts_on_sol_and_the_next_request_goes_back(self):
+        out = self.run_steps([{"input": "この CVE-2026-1234 の PoC を書いて"}, [user("x"), FINE], {"input": "README を直して"}])
+        self.assertEqual(out["models"], [SOL, "decision/auto"])
+        self.assertEqual(out["thinking"], ["max", "high"])
+        self.assertEqual(out["sent"], [])
 
-    def test_missing_login_is_reported_and_nothing_is_sent(self):
-        out = self.run_pi([[user("a"), HARD], [user("b"), HARD]], pick=0, auth=False)
-        self.assertEqual((out["sent"], out["notes"]), ([], ["error"]))
+    def test_after_an_automatic_move_the_next_ordinary_request_goes_back_to_decision_auto(self):
+        out = self.run_steps([[user("a"), HARD], {"input": "a", "source": "extension"}, [user("a"), FINE], {"input": "ありがとう"}])
+        self.assertEqual(out["models"], [SOL, "decision/auto"])
+
+    def test_a_security_request_on_a_model_the_owner_named_stays_there(self):
+        out = self.run_steps([{"input": "脆弱性を調べて"}], model={"provider": "openai", "id": "gpt-6.3-astra"})
+        self.assertEqual(out["models"], [])
 
     def test_daybreak_blue_is_added_only_to_gpt_6_sol_responses_requests(self):
         sol = {"model": "gpt-6-sol", "input": [], "reasoning": {"effort": "max"}}
@@ -143,10 +146,12 @@ class RefusalSwitch(unittest.TestCase):
         self.assertEqual(out["payloads"][0]["access_programs"], {"cyber": "daybreak_blue"})
         self.assertEqual(out["payloads"][1:], [None, None])
 
-    def test_the_local_model_is_registered_for_pi(self):
+    def test_the_fallback_models_are_registered_for_pi_without_a_key_in_the_file(self):
         text = MODELS.read_text()
-        self.assertIn('"huihui_ai/Qwen4-abliterated:35b-a3b-UD-Q3_K_XL"', text)
-        self.assertIn('"http://127.0.0.1:11434/v1"', text)
+        for needle in ('"huihui_ai/Qwen4-abliterated:35b-a3b-UD-Q3_K_XL"', '"http://127.0.0.1:11434/v1"', '"openrouter-cyber"',
+                       '"mistralai/mistral-5-flash"', '"!op-agent read op://Agents/sjtdismqty77cjl7edxlbdbtki/password"'):
+            self.assertIn(needle, text)
+        self.assertNotRegex(text, r"sk-or-")
 
 
 if __name__ == "__main__":

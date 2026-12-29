@@ -1,22 +1,39 @@
 # Claude が拒否したときの切り替え
 
-Pi で 2 回続けて拒否されると、選択肢が出る。本人が選んだときだけ、そのモデルに切り替えて同じ依頼を送り直す。黙って切り替えることはない。本人の承認は 2026-12-28。拡張は `home/dot_pi/agent/extensions/refusal-switch.ts`、試験は `tests/pi-refusal-switch.py`。
+拒否されると、Pi は確認せずに次のモデルへ移り、同じ依頼を送り直す。移るたびに通知が出て、次の別の依頼で元のモデル (普通は Decision Auto) へ戻る。本人の承認は 2026-12-29 で、従量課金の OpenRouter を使うことも含む。2026-12-28 の最初の版は「2 回拒否されたら本人が選ぶ」形だった。拡張は `home/dot_pi/agent/extensions/refusal-switch.ts`、試験は `tests/pi-refusal-switch.py`。
 
-| 選択肢 | モデル | 費用 |
+| 順 | モデル | 費用 |
 |---|---|---|
-| GPT-6 Sol (Daybreak Blue, max) | `openai/gpt-6-sol`、思考 max | ChatGPT サブスクの枠 |
-| ローカル Qwen4 abliterated | `ollama/huihui_ai/Qwen4-abliterated:35b-a3b-UD-Q3_K_XL` | なし (am5-itx の Ollama) |
-| 送り直さない | そのまま | — |
+| 1 | GPT-6 Sol (Daybreak Blue)。`openai/gpt-6-sol`、思考 max | ChatGPT サブスクの枠 |
+| 2 | Mistral 5 Flash。`openrouter-cyber/mistralai/mistral-5-flash`、思考 high | OpenRouter の従量課金。100 万トークンあたり入力 $0.084、出力 $0.24 (2026-12-29) |
+| 3 | ローカル Qwen4 abliterated。`ollama/huihui_ai/Qwen4-abliterated:35b-a3b-UD-Q3_K_XL` | なし (am5-itx の Ollama) |
+
+- 拒否されたモデルの次から順に試す。Claude など列にないモデルが拒否したときは、1 の Sol から始める。
+- ログインが無いモデルは飛ばす。3 にも断られたら、エラーの通知を出して止まる。
+- 上限・認証・接続のエラーでは移らない。移るのは安全上の拒否だけ。
+- Mistral 5 Flash を選んだ理由: AA Cyber Index で 2 位 (65)。1 位は GPT-6 Sol (Daybreak Blue) の 69。Mistral 5 Flash は安くて速い。
+- AA には「不要な拒否の少なさ」を測る評価が無い (2026-12-29 に確認)。そのため、拒否の少なさでは選んでいない。
+
+## セキュリティの依頼は Sol から
+
+Decision Auto (`decision/auto`) で打った依頼に、次のような語が入っていると、送る前に Sol (Daybreak Blue) へ切り替える: 脆弱性、CVE 番号、PoC、exploit、ペネトレーションテスト、マルウェア、リバースエンジニアリング、CTF、shellcode、権限昇格、ファジング、RCE、XSS、SQL インジェクションなど。
+
+- 本人が `/model` で選んだモデルのときは、切り替えない。
+- 2026-12-29 に RPC で実測: 「XSS とは何か」は `gpt-6-sol` が 6.5 秒で答えた。次の「1+1 は？」は Decision Auto に戻り、`gpt-6.3-astra` が答えた。
+
+## OpenRouter のキー
+
+- キーは Agents vault の項目 `OpenRouter API KEY` (ID `sjtdismqty77cjl7edxlbdbtki`) に入っている。
+- `models.json` の `apiKey` が `!op-agent read …` の形になっていて、送るたびにこのコマンドで読む。環境変数にもファイルにも置かない。
+- 2026-12-29 の実測では、Pi から 1 回呼んで返事が来るまで 3.9 秒だった。
+- 使いすぎを防ぐ上限は、OpenRouter 側でキーに付ける。
 
 ## 拒否とみなすもの
 
 - claude-code が返す `The model refused to complete the request` (Anthropic の refusal 停止)。
-- 2,000 字未満の返答で、「I can't help」「お手伝いできません」などと断っているもの。
-- 上の 2 つは claude-code の返答だけを対象にする。
-- OpenAI の `This content was flagged for possible cybersecurity risk` は、どのモデルから返っても数える。Decision Auto が選ぶ `gpt-6.2-sol` や Astra は Daybreak に対応しておらず、先にここで止まる (2026-12-28 に実際に起きた)。
-- 止められたのが既に `gpt-6-sol` (Daybreak Blue) なら、選択肢はローカルのモデルだけにする。
-- 間に普通の返答が一つ挟まると、回数は 0 に戻る。
-- 回数はセッションの履歴から数える。拡張の読み込み直し (`/auto-reload-now`) や、Orca が Pi のプロセスを立て直しても数え続ける。メモリで数えていた最初の版は、2026-12-28 に Orca でこれが原因で出なかった。
+- OpenAI の `This content was flagged for possible cybersecurity risk`。Decision Auto が選ぶ `gpt-6.2-sol` や Astra は Daybreak に対応しておらず、ここで止まる (2026-12-28 に実際に起きた)。
+- `content_filter` のエラー。
+- 2,000 字未満の返答で、「I can't help」「お手伝いできません」などと断っているもの。どのモデルの返答でも数える。
 
 ## Daybreak Blue
 
@@ -32,8 +49,8 @@ Pi で 2 回続けて拒否されると、選択肢が出る。本人が選ん�
 
 - Qwen4-35B-A3B を abliteration したもの (Apache-2.0)。3bit の動的量子化で 32GB。
 - 4bit の版 (36GB) は、am5 の空きメモリ (約 41GB) と過去の OOM 再起動を考えて見送った。
-- 登録は `home/dot_pi/agent/models.json`。Decision Auto の候補には入らない。
+- 登録は `home/dot_pi/agent/models.json`。OpenRouter も同じ場所。どちらも Decision Auto の候補には入らない。
 - am5-itx は `ollama-vulkan` で 9070XT を使う (2026-12-29 から)。VRAM 16GB に載らない分は CPU で動き、`ollama ps` では 53%/47% (CPU/GPU) と出る。
 - 2026-12-29 の実測 (CPU のみ → Vulkan): 生成は 26 → 78〜81 tok/s。入力は 12,024 トークンを 22.9 秒で読んだ (525 tok/s)。Pi から呼んで最初の返事までは 56 → 14 秒。計測中に GPU のリセットは起きなかった。
 
-戻すときは、`/model` か Ctrl+P で Decision Auto を選ぶ。
+自動で戻らないとき (Pi を立て直したあとなど) は、`/model` か Ctrl+P で Decision Auto を選ぶ。
