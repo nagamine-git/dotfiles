@@ -1,61 +1,6 @@
 {
-  "last_run": "2026-12-29",
+  "last_run": "2026-12-31",
   "seen": [
-    {
-      "tool": "Claude Code v2.1.330 最新版確認",
-      "decided_at": "2026-11-21",
-      "decision": "⌀ [確認済] 公式CHANGELOG.md(raw、offset 0〜100000)直接確認、11/20判定から新規リリースなし"
-    },
-    {
-      "tool": "Hyprland v0.57.2/niri v26.04/helix 25.07.1/jj v0.47.1/zellij v0.46.0/lazygit v0.66.3/chezmoi v2.74.1/blink.cmp v1.10.2/Ghostty vt-1.0.1/sheldon v0.8.5 最新版確認",
-      "decided_at": "2026-11-21",
-      "decision": "⌀ [確認済] git ls-remote --tags直接確認、いずれも変化なし"
-    },
-    {
-      "tool": "Tailscale v1.105.0-pre(プレリリース)",
-      "decided_at": "2026-11-21",
-      "decision": "⌀ [確認済] git ls-remote --tags直接確認、11/20判定から進行なし"
-    },
-    {
-      "tool": "freee-mcp v0.38.3 最新版確認",
-      "decided_at": "2026-11-21",
-      "decision": "⌀ [確認済] git ls-remote --tags直接確認、変化なし。無効化済みのため優先度低いまま"
-    },
-    {
-      "tool": "mise v2026.11.12",
-      "decided_at": "2026-11-21",
-      "decision": "⌀ [確認済] git ls-remote --tags直接確認、パッチリリース継続中。本環境はruntimeマネージャのみで利用、bootstrap機能は未使用のまま"
-    },
-    {
-      "tool": "CachyOS 11月リリース",
-      "decided_at": "2026-11-21",
-      "decision": "⌀ [確認済] WebSearchでも11月版ISOの発表は依然未確認、直近は8月版のまま"
-    },
-    {
-      "tool": "ROCm CachyOSリポジトリ反映状況",
-      "decided_at": "2026-11-21",
-      "decision": "⌀ [不明] Arch extra-stagingはrocm-core 10.2-1(11/18付け)まで進行だがCachyOS側反映情報は確認できず、前回判定維持"
-    },
-    {
-      "tool": "freee/マネーフォワード/弥生 AI機能動向・一人社長向けバックオフィスSaaS",
-      "decided_at": "2026-11-21",
-      "decision": "⌀ [確認済] 11月固有の新規発表確認できず、既出(采配(SAIHAI)・プエンテ「A子さん」等)の範囲内"
-    },
-    {
-      "tool": "Codex CLI/Antigravity CLI/Cursor",
-      "decided_at": "2026-11-21",
-      "decision": "⌀ [不明] 出典間でバージョン表記不一致、確度低い。本環境は未使用のため導入動機なし"
-    },
-    {
-      "tool": "新規MCPサーバー調査(Power BI Modeling MCP・Remote Desktop Manager MCP等)",
-      "decided_at": "2026-11-21",
-      "decision": "⌀ [推定] 本環境の既存MCP構成に直撃する実用サーバーは確認できず"
-    },
-    {
-      "tool": "自宅サーバー/監視/バックアップ/電源/ストレージ/ネットワーク",
-      "decided_at": "2026-11-21",
-      "decision": "⌀ [不明] duplistatus v0.8.21等の言及はあるが日付確認できず、既出ツールの範囲内で新着なし"
-    },
     {
       "tool": "Claude Code v2.1.330 最新版確認",
       "decided_at": "2026-11-22",
@@ -999,6 +944,61 @@
     {
       "tool": "エージェント委譲/コンテキストキャッシュ/effort関連研究(arXiv・Anthropic engineering blog)",
       "decided_at": "2026-12-29",
+      "decision": "⌀ [C/不明] 期間内に根拠A/Bで既出(HarnessTax・The Second Agent)を超える新規の対照実験・公式実測は確認できず"
+    },
+    {
+      "tool": "Claude Code v2.1.358 最新版確認",
+      "decided_at": "2026-12-31",
+      "decision": "⌀ [確認済] 公式CHANGELOG.md直接確認(WebFetch)、12/27判定から新規バージョンなし"
+    },
+    {
+      "tool": "niri v26.04 → v26.12(release binds・global shortcuts・fullscreen限定VRR・VRAMリーク修正)",
+      "decided_at": "2026-12-31",
+      "decision": "⌀ [確認済、タグのコミット日2026-12-29直接確認] 通常の機能追加の範囲、本機はHyprland運用のため移行動機なし"
+    },
+    {
+      "tool": "Hyprland v0.57.2/lazygit v0.68.0・v0.69.0/jj v0.48.0/zellij v0.46.2/chezmoi v2.75.0・v2.75.1/blink.cmp v1.10.2/helix 25.07.1/sheldon 0.8.6/Tailscale v1.106.8・v1.107.0-pre/mise vfox-v2026.12.26 最新版確認",
+      "decided_at": "2026-12-31",
+      "decision": "⌀ [確認済] git ls-remote --tags直接確認、いずれもパッチ進行のみか12/27判定から変化なし"
+    },
+    {
+      "tool": "freee会計、MetaのAIエージェント「Muse」と連携(2026-12-23発表)",
+      "decided_at": "2026-12-31",
+      "decision": "⌀ [確認済] 対象は副業会社員・フリーランス・個人事業主の確定申告向けで、一人法人(法人)の決算・申告には直接適用されない。申告書作成機能は2027年1月中旬以降予定のため監視継続"
+    },
+    {
+      "tool": "弥生会計Next MCP連携",
+      "decided_at": "2026-12-31",
+      "decision": "⌀ [確認済] 「2026年12月以降リリース予定」のまま、12月末時点でも提供開始の一次情報は確認できず"
+    },
+    {
+      "tool": "freee(ChatGPT「dots」対応)/マネーフォワード AI機能動向",
+      "decided_at": "2026-12-31",
+      "decision": "⌀ [確認済] 12月末固有の新規発表はMuse連携以外確認できず、既出の範囲内"
+    },
+    {
+      "tool": "Codex CLI rust-v0.180.0 / Gemini CLI v0.74.1 / Antigravity CLI v1.5.28",
+      "decided_at": "2026-12-31",
+      "decision": "⌀ [推定、出典間で版表記不一致] いずれも本環境は未使用のため導入動機なし"
+    },
+    {
+      "tool": "Pi v1.11.0 最新版確認",
+      "decided_at": "2026-12-31",
+      "decision": "⌀ [確認済、既出] 12/29判定から新規バージョンなし"
+    },
+    {
+      "tool": "自宅サーバー/監視/バックアップ/電源/ストレージ/ネットワーク",
+      "decided_at": "2026-12-31",
+      "decision": "⌀ [推定] 期間内に本機個別の新着確認できず、既出ツールの範囲内"
+    },
+    {
+      "tool": "新規MCPサーバー調査",
+      "decided_at": "2026-12-31",
+      "decision": "⌀ [推定] 本環境の既存MCP構成(dot_agents/mcp.json)に直撃する実用サーバーは確認できず"
+    },
+    {
+      "tool": "エージェント委譲/コンテキストキャッシュ/effort/モデルルーティング関連研究(arXiv等)",
+      "decided_at": "2026-12-31",
       "decision": "⌀ [C/不明] 期間内に根拠A/Bで既出(HarnessTax・The Second Agent)を超える新規の対照実験・公式実測は確認できず"
     }
   ]
