@@ -23,7 +23,7 @@ pi:
     # peak: ここぞという時 (難しい設計・重要な変更・strong でも詰まったとき)
     peak:
       provider: anthropic
-      id: claude-fable-5-2
+      id: claude-opus-5-6
       thinking: max
     # light: 落としてもよい時 (定型作業・要約・下調べ)
     light:
